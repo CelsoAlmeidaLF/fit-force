@@ -1,5 +1,7 @@
 import { FormatUtils } from '../../domain/utils/FormatUtils.js';
 import { Icons } from './Icons.js';
+import { sharedWakeLock } from '../../infrastructure/device/WakeLockManager.js';
+import { ResilientAudioHaptics } from '../../infrastructure/audio/ResilientTimerCore.js';
 
 const esc = s => FormatUtils.escapeHtml(s);
 const nf = (n, d = 0) => FormatUtils.formatNumber(n, d);
@@ -36,7 +38,12 @@ export class LiveWorkoutView {
     this._planEl = planEl;
     this._actEl = actEl;
     const live = this.active;
-    if (!live) return;
+    if (!live) {
+      sharedWakeLock.release('force-live-workout');
+      return;
+    }
+    sharedWakeLock.acquire('force-live-workout');
+    ResilientAudioHaptics.unlock();
 
     const restBase = this._nextRest(live);
     planEl.innerHTML = `
@@ -76,10 +83,12 @@ export class LiveWorkoutView {
     const note = state.noteEx && state.noteEx[w.name];
     const unitLabel = w.unit === 's' ? 'seg' : w.unit === 'min' ? 'min' : 'reps';
     const alts = this._swapOpen.has(i) ? this._svc.alternativesFor(i) : [];
+    const hasDone = w.sets.some(s => s.done);
     return `
       <div class="xb glass" data-x="${i}">
         <div class="xh">
           <div class="t"><b>${esc(w.name)}</b><small>${esc(w.seriesRaw)}${w.name !== w.origName ? ' · trocado' : ''}</small></div>
+          ${hasDone ? `<button type="button" class="link" data-live="uncheck-ex" data-i="${i}" style="padding:2px 4px;color:var(--warn)">Desmarcar</button>` : ''}
           <button type="button" class="link" data-live="swap" data-i="${i}" style="padding:2px 4px">Trocar</button>
           <button type="button" class="link" data-live="plates" data-i="${i}" style="padding:2px 4px">Anilhas</button>
         </div>
@@ -105,9 +114,12 @@ export class LiveWorkoutView {
             <input inputmode="decimal" data-live-in="kg" data-i="${i}" data-j="${j}" value="${esc(s.kg)}" ${w.noKg ? 'disabled placeholder="—"' : 'placeholder="kg"'} aria-label="Carga da série ${j + 1}">
             <input inputmode="numeric" data-live-in="reps" data-i="${i}" data-j="${j}" value="${esc(s.reps)}" aria-label="Repetições da série ${j + 1}">
             <input class="rir" inputmode="numeric" data-live-in="rir" data-i="${i}" data-j="${j}" value="${esc(s.rir)}" placeholder="–" aria-label="Repetições de reserva da série ${j + 1}">
-            <button type="button" class="ck" data-live="done" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="Concluir série ${j + 1}">${Icons.check()}</button>
+            <button type="button" class="ck" data-live="done" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="${s.done ? 'Desmarcar' : 'Concluir'} série ${j + 1}">${Icons.check()}</button>
           </div>`).join('')}
-        <button type="button" class="link" data-live="add-set" data-i="${i}" style="padding:8px 0 0">+ Série</button>
+        <div style="display:flex;gap:14px;padding:8px 0 0">
+          <button type="button" class="link" data-live="add-set" data-i="${i}" style="padding:0">+ Série</button>
+          ${w.sets.length > 1 ? `<button type="button" class="link" data-live="rm-set" data-i="${i}" style="padding:0;color:var(--soft)">- Remover última</button>` : ''}
+        </div>
       </div>`;
   }
 
@@ -143,16 +155,30 @@ export class LiveWorkoutView {
         const nowDone = live.toggleDone(i, j);
         const row = btn.closest('.srow');
         btn.setAttribute('aria-pressed', String(nowDone));
+        btn.setAttribute('aria-label', `${nowDone ? 'Desmarcar' : 'Concluir'} série ${j + 1}`);
         if (row) row.classList.toggle('done', nowDone);
         const rn = this._planEl.querySelector('#rNext');
         if (rn) rn.innerHTML = this._nextHint(live);
         if (nowDone) this._timer.start(live.exercises[i].rest);
         else { this._timer.stop(); this._resetTimerText(); }
+        this.render(this._planEl, this._actEl);
         break;
       }
+      case 'uncheck-ex':
+        if (live.uncheckExercise(i)) {
+          this._timer.stop();
+          this.render(this._planEl, this._actEl);
+          this._toast.show('Séries desmarcadas.');
+        }
+        break;
       case 'add-set':
         live.addSet(i);
         this.render(this._planEl, this._actEl);
+        break;
+      case 'rm-set':
+        if (live.removeSet(i, live.exercises[i].sets.length - 1)) {
+          this.render(this._planEl, this._actEl);
+        }
         break;
       case 'swap':
         if (this._swapOpen.has(i)) this._swapOpen.delete(i); else this._swapOpen.add(i);
@@ -186,6 +212,7 @@ export class LiveWorkoutView {
     }
     if (e.target.closest('#btnCancelWorkout')) {
       this._timer.stop();
+      sharedWakeLock.release('force-live-workout');
       this._svc.cancelActiveSession();
       this._swapOpen.clear();
       this._error = '';
@@ -205,6 +232,7 @@ export class LiveWorkoutView {
     }
     this._error = '';
     this._timer.stop();
+    sharedWakeLock.release('force-live-workout');
     this._swapOpen.clear();
     this._onFinish(r);
     this._openSummary(r);

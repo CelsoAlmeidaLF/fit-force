@@ -1,57 +1,26 @@
+import {
+  PinCryptoCore,
+  PIN_ITERATIONS,
+  bytesToBase64,
+  base64ToBytes
+} from './PinCryptoCore.js';
+
 /**
- * Adaptador de Segurança: Hashing Criptográfico e Biometria WebAuthn
+ * Adaptador de Segurança (Fit Força): Hashing Criptográfico PBKDF2-SHA256 e Biometria WebAuthn
+ * Delega primitivas criptográficas ao núcleo compartilhado `PinCryptoCore`.
  */
-const PIN_ITERATIONS = 600000;
-const PIN_PREFIX = 'pbkdf2-sha256';
-
-const toB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
-const fromB64 = txt => Uint8Array.from(atob(txt), c => c.charCodeAt(0));
-
-function safeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
-async function derivePinBits(pin, salt, iterations) {
-  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
-  return crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, material, 256);
-}
-
 export class BiometricsAdapter {
-  /**
-   * Registro novo de PIN: PBKDF2-SHA256 com sal aleatório (nunca o PIN em claro).
-   * Formato: pbkdf2-sha256$<iterações>$<sal b64>$<hash b64>
-   */
   static async createPinRecord(pin, iterations = PIN_ITERATIONS) {
-    if (!globalThis.crypto || !crypto.subtle) {
-      throw new Error('WebCrypto indisponível (abra o app por HTTPS ou localhost).');
-    }
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const bits = await derivePinBits(pin, salt, iterations);
-    return `${PIN_PREFIX}$${iterations}$${toB64(salt)}$${toB64(bits)}`;
+    return PinCryptoCore.createPinRecord(pin, iterations);
   }
 
   static isLegacyPinRecord(stored) {
-    return typeof stored === 'string' && stored.length > 0 && !stored.startsWith(PIN_PREFIX + '$');
+    return PinCryptoCore.isLegacyPinRecord(stored);
   }
 
-  /** Aceita o formato novo (PBKDF2) e o formato legado do bkp (SHA-256 simples). */
+  /** Aceita o formato forte (PBKDF2) e o formato legado do backup (SHA-256 simples). */
   static async verifyPin(pin, stored) {
-    if (typeof stored !== 'string' || !stored) return false;
-    if (stored.startsWith(PIN_PREFIX + '$')) {
-      try {
-        const [, it, saltB64, hashB64] = stored.split('$');
-        const iterations = Number(it);
-        if (!(iterations >= 1000 && iterations <= 5000000) || !saltB64 || !hashB64) return false;
-        const bits = await derivePinBits(pin, fromB64(saltB64), iterations);
-        return safeEqual(toB64(bits), hashB64);
-      } catch (e) {
-        return false;
-      }
-    }
-    return safeEqual(await this.hashPin(pin), stored);
+    return PinCryptoCore.verifyPin(pin, stored, [p => this.hashPin(p)]);
   }
 
   static async hashPin(pin) {
@@ -62,7 +31,6 @@ export class BiometricsAdapter {
         .map(b => b.toString(16).padStart(2, '0'))
         .join('');
     } catch (e) {
-      // Fallback djb2
       let h = 0;
       for (const c of 'forca:' + pin) {
         h = (h * 31 + c.charCodeAt(0)) | 0;
@@ -92,7 +60,7 @@ export class BiometricsAdapter {
         attestation: 'none'
       }
     });
-    return toB64(cred.rawId);
+    return bytesToBase64(cred.rawId);
   }
 
   static async authenticateBiometrics(credentialIdBase64) {
@@ -102,7 +70,7 @@ export class BiometricsAdapter {
       const cred = await navigator.credentials.get({
         publicKey: {
           challenge,
-          allowCredentials: [{ type: 'public-key', id: fromB64(credentialIdBase64), transports: ['internal'] }],
+          allowCredentials: [{ type: 'public-key', id: base64ToBytes(credentialIdBase64), transports: ['internal'] }],
           timeout: 60000,
           userVerification: 'required'
         }

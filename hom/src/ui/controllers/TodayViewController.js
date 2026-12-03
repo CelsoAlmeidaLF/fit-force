@@ -16,7 +16,7 @@ const seg = (id, opts, val, cls) => `<div class="${cls}" data-for="${id}" role="
  * Controller da aba "Hoje": prontidão muscular (corpo inteiro), ajuste de status e treino sugerido.
  */
 export class TodayViewController {
-  constructor(storageAdapter, readinessService, exerciseService, bottomSheet, toast, planService, muscleSheets) {
+  constructor(storageAdapter, readinessService, exerciseService, bottomSheet, toast, planService, muscleSheets, fichaService = null) {
     this._storage = storageAdapter;
     this._readiness = readinessService;
     this._exercises = exerciseService;
@@ -24,12 +24,17 @@ export class TodayViewController {
     this._toast = toast;
     this._plan = planService;
     this._muscleSheets = muscleSheets;
+    this._fichas = fichaService;
     this._view = 'front';
     this._split = 'push';
     /** Definido pelo Program: abre a aba Músculos filtrada pela região tocada */
     this.onRegionSelect = () => {};
     /** Definido pelo Program: avisa quando o plano mudou (aba Treino) */
     this.onPlanChange = () => {};
+    /** Definido pelo Program: abre o editor de ficha (nova ou edição) */
+    this.onOpenFichaEditor = () => {};
+    /** Definido pelo Program: navega para Treino › Hoje após carregar ficha */
+    this.onOpenTodayTraining = () => { window.location.hash = 'treino'; };
   }
 
   init() {
@@ -60,10 +65,39 @@ export class TodayViewController {
     if (mus) { this._muscleSheets.openMuscle(mus.dataset.mus); return; }
     const add = e.target.closest('[data-addx]');
     if (add) {
-      const r = this._plan.addExercise(add.dataset.addx);
-      this._toast.show(r.added ? 'Adicionado ao treino' : 'Já está no treino');
+      const r = this._plan.toggleExercise(add.dataset.addx);
+      if (r.removed) {
+        this._toast.show('Removido do treino', () => {
+          this._plan.restoreAt(r.item, r.index);
+          this.onPlanChange();
+          this.render();
+        });
+      } else {
+        this._toast.show(r.added ? 'Adicionado ao treino' : 'Exercício não encontrado');
+      }
       this.onPlanChange();
       this.render();
+      return;
+    }
+    if (e.target.closest('#hojeNewFicha') || e.target.closest('#hojeFirstFicha')) {
+      this.onOpenFichaEditor(null);
+      return;
+    }
+    const useFicha = e.target.closest('[data-huse-ficha]');
+    if (useFicha && this._fichas) {
+      const r = this._fichas.useToday(useFicha.dataset.huseFicha);
+      if (r.error) { this._toast.show(r.error); return; }
+      this.onPlanChange();
+      this.onOpenTodayTraining();
+      this._toast.show(
+        `Ficha "${r.ficha.nome}" carregada para hoje`,
+        r.previous.length ? () => { this._fichas.restorePlan(r.previous); this.onPlanChange(); } : null
+      );
+      return;
+    }
+    const editFicha = e.target.closest('[data-hedit-ficha]');
+    if (editFicha) {
+      this.onOpenFichaEditor(editFicha.dataset.heditFicha);
       return;
     }
     if (e.target.closest('#mkTreino')) {
@@ -107,10 +141,44 @@ export class TodayViewController {
       .map(([k, l]) => `<div>${MuscleFigureRenderer.statusBadge(k)}<b class="num">${counts[k]}</b><small>${l}</small></div>`).join('');
 
     this._renderSample(state);
+    this._renderMyFichas();
     document.querySelector('#bodyHoje').innerHTML = BodyMapRenderer.render(this._view, regions);
     document.querySelector('#vHojeSeg').innerHTML = seg('vHoje', [['front', 'Frente'], ['back', 'Costas']], this._view, 'segc');
     document.querySelector('#sugTabs').innerHTML = seg('sugG', [['push', 'Empurrar'], ['pull', 'Puxar'], ['legs', 'Pernas'], ['core', 'Core']], this._split, 'tabs');
     this._renderSuggestions(map, state);
+  }
+
+  _renderMyFichas() {
+    const box = document.querySelector('#hojeFichas');
+    if (!box || !this._fichas) return;
+    const fichas = this._fichas.list();
+    if (!fichas.length) {
+      box.innerHTML = `
+        <div class="glass pad" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div style="min-width:0">
+            <b style="display:block;font-size:14px">Monte suas fichas de exercício</b>
+            <small style="color:var(--soft);font-size:12px">Crie fichas como Treino A e Treino B para usar em 1 toque.</small>
+          </div>
+          <button type="button" class="btn pri sm w" id="hojeFirstFicha" style="flex:none;display:inline-flex;align-items:center;gap:5px">${Icons.plus(15)}Criar ficha</button>
+        </div>`;
+      return;
+    }
+    box.innerHTML = `<div class="glass list">${fichas
+      .map(f => {
+        const ns = f.itens.reduce((a, i) => a + i.sets, 0);
+        return `
+          <div class="exrow">
+            <div class="t">
+              <b>${esc(f.nome)}</b>
+              <small>${f.itens.length} exercício${f.itens.length === 1 ? '' : 's'} · ${ns} séries</small>
+            </div>
+            <div class="fcard-actions">
+              <button type="button" class="btn pri sm w" data-huse-ficha="${esc(f.id)}">Usar ficha</button>
+              <button type="button" class="ib-xs" data-hedit-ficha="${esc(f.id)}" aria-label="Editar ficha ${esc(f.nome)}" title="Editar ficha">${Icons.get('pencil', 16)}</button>
+            </div>
+          </div>`;
+      })
+      .join('')}</div>`;
   }
 
   _renderSample(state) {
@@ -137,7 +205,7 @@ export class TodayViewController {
     const rows = items.map(x => `
       <div class="exrow">${MuscleFigureRenderer.statusBadge(x.status.key)}
         <div class="t" data-mus="${x.muscle.id}" style="cursor:pointer"><b>${esc(x.exercise.name)}</b><small>${esc(x.muscle.n)} · ${esc(x.exercise.defaultSeriesRaw)}</small></div>
-        <button type="button" class="addb${inPlan.has(x.exercise.name) ? ' on' : ''}" data-addx="${esc(x.exercise.name)}" aria-label="Adicionar ${esc(x.exercise.name)} ao treino">${Icons.get(inPlan.has(x.exercise.name) ? 'check' : 'plus', 20)}</button>
+        <button type="button" class="addb${inPlan.has(x.exercise.name) ? ' on' : ''}" data-addx="${esc(x.exercise.name)}" aria-pressed="${inPlan.has(x.exercise.name)}" aria-label="${inPlan.has(x.exercise.name) ? 'Desmarcar' : 'Adicionar'} ${esc(x.exercise.name)} do treino">${Icons.get(inPlan.has(x.exercise.name) ? 'check' : 'plus', 20)}</button>
       </div>`).join('') || '<div class="empty">Os músculos deste grupo estão em recuperação. Escolha outro grupo.</div>';
     const rec = recovering.map(x => `
       <div class="exrow" style="opacity:.75">${MuscleFigureRenderer.statusBadge(x.status.key)}

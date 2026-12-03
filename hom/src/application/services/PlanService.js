@@ -38,6 +38,23 @@ export class PlanService {
     return { added: true };
   }
 
+  /** Remove um exercício do plano pelo nome (permite desmarcar). */
+  removeByName(name) {
+    const state = this._storage.loadState();
+    const index = (state.plan || []).findIndex(p => p.n === name);
+    if (index < 0) return null;
+    const [item] = state.plan.splice(index, 1);
+    this._storage.saveState(state);
+    return { item, index };
+  }
+
+  /** Alterna inclusão do exercício no plano de hoje (marca se não estiver; desmarca se já estiver). */
+  toggleExercise(name) {
+    const removed = this.removeByName(name);
+    if (removed) return { added: false, removed: true, item: removed.item, index: removed.index };
+    return { ...this.addExercise(name), removed: false };
+  }
+
   changeSets(index, delta) {
     const state = this._storage.loadState();
     const p = (state.plan || [])[index];

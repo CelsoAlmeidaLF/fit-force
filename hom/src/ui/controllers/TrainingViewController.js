@@ -4,8 +4,13 @@ import { FormatUtils } from '../../domain/utils/FormatUtils.js';
 import { LiveWorkoutView } from '../components/LiveWorkoutView.js';
 import { Icons } from '../components/Icons.js';
 import { WorkoutLogSheet } from '../components/WorkoutLogSheet.js';
+import { ExercisePicker } from '../components/ExercisePicker.js';
+import { ExerciseEditorSheet } from '../components/ExerciseEditorSheet.js';
+import { FichaEditorSheet } from '../components/FichaEditorSheet.js';
 import { ExerciseSearchModel } from '../../domain/models/ExerciseSearchModel.js';
+import { MUSCLE_CATEGORIES } from '../../domain/catalogs/ExerciseCatalog.js';
 import { MUSCLE_BY_ID } from '../../domain/catalogs/MuscleCatalog.js';
+import { escapeHtml } from '../../domain/utils/HtmlSanitizer.js';
 import { REST_MIN_S, REST_MAX_S } from '../../domain/entities/LiveWorkout.js';
 import { WorkoutLogModel } from '../../domain/models/WorkoutLogModel.js';
 import { MAX_SETS, MAX_NOTE_LENGTH } from '../../application/services/PlanService.js';
@@ -27,6 +32,34 @@ export class TrainingViewController {
     this._toast = toast;
 
     this._activeSubtab = 'hoje'; // 'hoje' | 'fichas' | 'hist' | 'ex'
+    this._exQuery = '';
+    this._exCat = 'all';
+    this._picker = null;
+
+    this._exerciseEditor = new ExerciseEditorSheet({
+      exerciseService,
+      sheet: bottomSheet,
+      toast,
+      onChange: () => {
+        if (this._picker) this._picker.refresh();
+        if (this._activeSubtab === 'ex') this.renderExercisesView();
+        else if (this._activeSubtab === 'hoje') this.renderPlanView();
+      }
+    });
+
+    this._fichaEditor = new FichaEditorSheet({
+      fichaService,
+      exerciseService,
+      sheet: bottomSheet,
+      toast,
+      onChange: () => {
+        if (this._activeSubtab === 'fichas') this.renderFichasView();
+        else if (this._activeSubtab === 'hoje') this.renderPlanView();
+        if (typeof this.onFichasChange === 'function') this.onFichasChange();
+      }
+    });
+    this.onFichasChange = null;
+
     this._logSheet = new WorkoutLogSheet({
       workoutService,
       exerciseService,
@@ -95,40 +128,82 @@ export class TrainingViewController {
       planActEl.addEventListener('click', e => this.handlePlanActions(e));
     }
 
+    const fichaBarEl = document.querySelector('#hojeFichaBar');
+    if (fichaBarEl) {
+      fichaBarEl.addEventListener('click', e => {
+        if (e.target.closest('[data-quick-new-ficha]')) {
+          this.openFichaEditor(null);
+          return;
+        }
+        const btn = e.target.closest('[data-quick-ficha]');
+        if (btn) {
+          const r = this._fichas.useToday(btn.dataset.quickFicha);
+          if (r.error) { this._toast.show(r.error); return; }
+          this.renderPlanView();
+          this._toast.show(
+            `Ficha "${r.ficha.nome}" carregada no treino de hoje`,
+            r.previous.length ? () => { this._fichas.restorePlan(r.previous); this.renderPlanView(); } : null
+          );
+        }
+      });
+    }
+
     this._mountAddBox();
   }
 
-  /** Busca embutida "Adicionar exercício" (lista aparece ao focar/digitar) */
+  openFichaEditor(fichaId = null) {
+    this._fichaEditor.open(fichaId);
+  }
+
+  openTodayTab() {
+    this._switchSubtab('hoje');
+  }
+
+  /** Busca e navegação completa "Adicionar exercício" (rolagem livre em touch/mouse + teclado ↑↓ + cadastro rápido) */
   _mountAddBox() {
     const box = document.querySelector('#addBox');
     if (!box) return;
-    box.innerHTML = `<div class="f"><label for="eq">Adicionar exercício</label><div class="pk">${Icons.get('search', 20)}<input class="pkq" id="eq" type="text" role="combobox" aria-expanded="false" aria-controls="eql" placeholder="Buscar exercício ou músculo…" autocomplete="off"><div class="pkl" id="eql" role="listbox" hidden></div></div></div>`;
-    const input = box.querySelector('#eq');
-    const list = box.querySelector('#eql');
     const muscleName = id => (MUSCLE_BY_ID[id] || {}).n || '';
-    const draw = () => {
-      const found = ExerciseSearchModel.filter(this._exerciseService.getAllExercises(), input.value, muscleName).filter(o => o.primaryMuscleId).slice(0, 40);
-      list.innerHTML = found.length
-        ? found.map(o => `<div class="pko" role="option" data-pk="${FormatUtils.escapeHtml(o.name)}"><span>${FormatUtils.escapeHtml(o.name)}</span><small>${FormatUtils.escapeHtml(muscleName(o.primaryMuscleId))}</small></div>`).join('')
-        : '<div class="pkg">Nada encontrado</div>';
-      list.hidden = false;
-      input.setAttribute('aria-expanded', 'true');
-    };
-    const hide = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); };
-    input.addEventListener('focus', draw);
-    input.addEventListener('input', draw);
-    input.addEventListener('blur', () => setTimeout(hide, 180));
-    input.addEventListener('keydown', e => { if (e.key === 'Escape') { hide(); input.blur(); } });
-    list.addEventListener('pointerdown', e => {
-      const o = e.target.closest('[data-pk]');
-      if (!o) return;
-      e.preventDefault();
-      const r = this._plan.addExercise(o.dataset.pk);
-      this._toast.show(r.added ? 'Adicionado ao treino' : (r.reason === 'duplicate' ? 'Já está no treino' : 'Exercício não encontrado'));
-      input.value = '';
-      hide();
-      this.renderPlanView();
+    box.innerHTML = `<div id="addPickerHost"></div><button type="button" class="link" id="btnBrowseAllEx" style="display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:2px 2px">Explorar ou cadastrar exercícios</button>`;
+    const host = box.querySelector('#addPickerHost');
+    this._picker = ExercisePicker.mount(host, {
+      getExercises: () => this._exerciseService.getAllExercises(),
+      muscleNameOf: muscleName,
+      inputId: 'eq',
+      label: 'Adicionar exercício ao treino de hoje',
+      placeholder: 'Buscar exercício ou músculo…',
+      onPick: name => {
+        const r = this._plan.addExercise(name);
+        this._toast.show(r.added ? 'Adicionado ao treino' : (r.reason === 'duplicate' ? 'Já está no treino' : 'Exercício não encontrado'));
+        this.renderPlanView();
+      },
+      onCreateNew: presetName => {
+        this._exerciseEditor.open(null, {
+          presetName,
+          onSaved: created => {
+            if (!created) return;
+            const r = this._plan.addExercise(created.name);
+            if (r.added) this.renderPlanView();
+          }
+        });
+      }
     });
+    const browseBtn = box.querySelector('#btnBrowseAllEx');
+    if (browseBtn) {
+      browseBtn.onclick = () => {
+        this._switchSubtab('ex');
+      };
+    }
+  }
+
+  _switchSubtab(tab) {
+    this._activeSubtab = tab;
+    document.querySelectorAll('.tabs[data-for="trv"] button[data-v]').forEach(b => {
+      const isMatch = b.dataset.v === tab;
+      b.setAttribute('aria-pressed', String(isMatch));
+      b.classList.toggle('on', isMatch);
+    });
+    this.render();
   }
 
   render() {
@@ -161,12 +236,15 @@ export class TrainingViewController {
     if (!planEl || !planActEl) return;
 
     // Treino em andamento tem prioridade sobre a tela de planejamento.
+    const fichaBarEl = document.querySelector('#hojeFichaBar');
     if (this._isLiveTraining) {
       if (addBox) addBox.style.display = 'none';
+      if (fichaBarEl) fichaBarEl.innerHTML = '';
       this._live.render(planEl, planActEl);
       return;
     }
     if (addBox) addBox.style.display = '';
+    this._renderQuickFichaBar(fichaBarEl);
 
     if (!plan.length) {
       planEl.innerHTML = '<div class="empty">Nenhum exercício ainda. Use a busca abaixo, a sugestão em Hoje ou a ficha de um músculo.</div>';
@@ -206,6 +284,21 @@ export class TrainingViewController {
         <button type="button" class="btn sec" id="btnClearPlan">Limpar</button>
       </div>
       <button type="button" class="link" id="plOpen" style="display:block;margin:12px auto 0">Calculadora de anilhas</button>`;
+  }
+
+  _renderQuickFichaBar(el) {
+    if (!el) return;
+    const fichas = this._fichas.list();
+    el.innerHTML = `
+      <div class="qficha-bar">
+        <span class="qficha-lbl">${Icons.get('clipboard-list', 15)} Usar ficha:</span>
+        <div class="qficha-chips">
+          ${fichas
+            .map(f => `<button type="button" class="qficha-chip" data-quick-ficha="${escapeHtml(f.id)}">${escapeHtml(f.nome)}</button>`)
+            .join('')}
+          <button type="button" class="qficha-chip add" data-quick-new-ficha="1">${Icons.plus(14)} Nova ficha</button>
+        </div>
+      </div>`;
   }
 
   handlePlanClick(e) {
@@ -422,29 +515,77 @@ export class TrainingViewController {
   renderFichasView() {
     const el = document.querySelector('#tv-fichas');
     if (!el) return;
-    const esc = FormatUtils.escapeHtml;
     const F = this._fichas.list();
-    el.innerHTML = F.length ? F.map(f => {
-      const ns = f.itens.reduce((a, i) => a + i.sets, 0);
-      return `<div class="glass fcard"><div class="t"><b>${esc(f.nome)}</b><small>${f.itens.length} exercício${f.itens.length === 1 ? '' : 's'} · ${ns} séries</small></div>
-        <button type="button" class="btn pri sm w" data-fuse="${esc(f.id)}">Usar hoje</button>
-        <button type="button" class="del" data-fdel="${esc(f.id)}" aria-label="Excluir ficha ${esc(f.nome)}">${Icons.close()}</button></div>`;
-    }).join('') : '<div class="glass empty">Nenhuma ficha ainda. Monte o treino de hoje e toque em "Salvar como ficha" para criar fichas como "Treino A" e "Treino B".</div>';
+    el.innerHTML = `
+      <div class="hdr2" style="margin-bottom:10px">
+        <small>${F.length} ficha${F.length === 1 ? '' : 's'} salva${F.length === 1 ? '' : 's'}</small>
+        <button type="button" class="btn pri sm w" id="btnNewFicha" style="display:inline-flex;align-items:center;gap:6px">
+          ${Icons.plus(16)}
+          Nova ficha
+        </button>
+      </div>
+      ${
+        F.length
+          ? F.map(f => {
+              const ns = f.itens.reduce((a, i) => a + i.sets, 0);
+              return `
+                <details class="glass fcard-box">
+                  <summary class="fcard-head">
+                    <div class="t">
+                      <b>${escapeHtml(f.nome)}</b>
+                      <small>${f.itens.length} exercício${f.itens.length === 1 ? '' : 's'} · ${ns} séries</small>
+                    </div>
+                    <div class="fcard-actions">
+                      <button type="button" class="btn pri sm w" data-fuse="${escapeHtml(f.id)}">Usar hoje</button>
+                      <button type="button" class="ib-xs" data-fedit="${escapeHtml(f.id)}" aria-label="Editar ficha ${escapeHtml(f.nome)}" title="Editar ficha">${Icons.get('pencil', 17)}</button>
+                      <button type="button" class="ib-xs dng" data-fdel="${escapeHtml(f.id)}" aria-label="Excluir ficha ${escapeHtml(f.nome)}" title="Excluir ficha">${Icons.get('trash-2', 17)}</button>
+                    </div>
+                  </summary>
+                  <div class="fcard-body">
+                    ${f.itens
+                      .map(it => `<div class="fcard-it"><span>${escapeHtml(it.n)}</span><b class="num">${it.sets}×</b></div>`)
+                      .join('')}
+                  </div>
+                </details>`;
+            }).join('')
+          : '<div class="glass empty">Nenhuma ficha ainda. Toque em <b>+ Nova ficha</b> acima ou monte o treino em Hoje e toque em "Salvar como ficha".</div>'
+      }
+    `;
+
     el.onclick = e => {
+      if (e.target.closest('#btnNewFicha')) {
+        this._fichaEditor.open(null);
+        return;
+      }
       const use = e.target.closest('[data-fuse]');
-      const del = e.target.closest('[data-fdel]');
       if (use) {
+        e.preventDefault();
         const r = this._fichas.useToday(use.dataset.fuse);
         if (r.error) { this._toast.show(r.error); return; }
-        this._activeSubtab = 'hoje';
-        document.querySelectorAll('.tabs[data-for="trv"] button[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === 'hoje')));
-        this.render();
-        this._toast.show(`Ficha "${r.ficha.nome}" carregada no treino de hoje`, r.previous.length ? () => { this._fichas.restorePlan(r.previous); this.renderPlanView(); } : null);
+        this._switchSubtab('hoje');
+        this._toast.show(
+          `Ficha "${r.ficha.nome}" carregada no treino de hoje`,
+          r.previous.length ? () => { this._fichas.restorePlan(r.previous); this.renderPlanView(); } : null
+        );
+        return;
       }
+      const edit = e.target.closest('[data-fedit]');
+      if (edit) {
+        e.preventDefault();
+        this._fichaEditor.open(edit.dataset.fedit);
+        return;
+      }
+      const del = e.target.closest('[data-fdel]');
       if (del) {
+        e.preventDefault();
         const r = this._fichas.remove(del.dataset.fdel);
         this.renderFichasView();
-        if (r) this._toast.show('Ficha excluída', () => { this._fichas.restore(r.ficha, r.index); this.renderFichasView(); });
+        if (r) {
+          this._toast.show(`Ficha "${r.ficha.nome}" excluída`, () => {
+            this._fichas.restore(r.ficha, r.index);
+            this.renderFichasView();
+          });
+        }
       }
     };
   }
@@ -452,22 +593,151 @@ export class TrainingViewController {
   renderExercisesView() {
     const el = document.querySelector('#tv-ex');
     if (!el) return;
-    const exercises = this._exerciseService.getAllExercises();
-    el.innerHTML = `
-      <div class="glass pad" style="margin-bottom:12px">
-        <h4 style="margin-top:0">Banco de Exercícios (${exercises.length})</h4>
-        <div style="max-height:300px;overflow-y:auto">
-          ${exercises.map(e => `
-            <div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;display:flex;justify-content:space-between">
-              <div>
-                <b>${FormatUtils.escapeHtml(e.name)}</b>
-                <div style="font-size:11px;color:var(--soft)">${FormatUtils.escapeHtml(e.group)}</div>
-              </div>
-              <small>${FormatUtils.escapeHtml(e.defaultSeriesRaw)}</small>
-            </div>
-          `).join('')}
+    const all = this._exerciseService.getAllExercises();
+    const muscleName = id => (MUSCLE_BY_ID[id] || {}).n || '';
+    const categories = [...MUSCLE_CATEGORIES, ['Cardio / aquecimento', 'Cardio / outros']];
+
+    if (!el.querySelector('#exSearchInp')) {
+      el.innerHTML = `
+        <div class="hdr2" style="margin-bottom:10px">
+          <small id="exCountLbl"></small>
+          <button type="button" class="btn pri sm w" id="btnNewEx" style="display:inline-flex;align-items:center;gap:6px">
+            ${Icons.plus(16)}
+            Novo exercício
+          </button>
         </div>
-      </div>
-    `;
+        <div class="pk" style="margin-bottom:10px">
+          ${Icons.get('search', 20)}
+          <input class="pkq" id="exSearchInp" type="search" placeholder="Buscar exercício ou músculo…" autocomplete="off" aria-label="Buscar exercício ou músculo" value="${escapeHtml(this._exQuery)}">
+        </div>
+        <div class="tabs excat-row" id="exCatTabs" role="group" aria-label="Filtrar por grupo muscular">
+          ${categories
+            .map(([k, lbl]) => `<button type="button" data-ecat="${escapeHtml(k)}" aria-pressed="${k === this._exCat}" class="${k === this._exCat ? 'on' : ''}">${escapeHtml(lbl)}</button>`)
+            .join('')}
+        </div>
+        <div class="glass list" id="exCatalogList" style="margin-top:10px"></div>
+      `;
+
+      const inp = el.querySelector('#exSearchInp');
+      if (inp) {
+        inp.addEventListener('input', () => {
+          this._exQuery = inp.value;
+          this._paintExercisesList();
+        });
+      }
+      const catTabs = el.querySelector('#exCatTabs');
+      if (catTabs) {
+        catTabs.addEventListener('click', e => {
+          const btn = e.target.closest('button[data-ecat]');
+          if (!btn) return;
+          this._exCat = btn.dataset.ecat;
+          catTabs.querySelectorAll('button[data-ecat]').forEach(b => {
+            const on = b === btn;
+            b.setAttribute('aria-pressed', String(on));
+            b.classList.toggle('on', on);
+          });
+          this._paintExercisesList();
+        });
+      }
+      const btnNew = el.querySelector('#btnNewEx');
+      if (btnNew) btnNew.onclick = () => this._exerciseEditor.open(null);
+
+      const listBox = el.querySelector('#exCatalogList');
+      if (listBox) {
+        listBox.addEventListener('click', e => {
+          const addBtn = e.target.closest('[data-ex-add]');
+          if (addBtn) {
+            const r = this._plan.toggleExercise(addBtn.dataset.exAdd);
+            if (r.removed) {
+              this._toast.show('Removido do treino de hoje', () => {
+                this._plan.restoreAt(r.item, r.index);
+                this._paintExercisesList();
+              });
+            } else {
+              this._toast.show(r.added ? 'Adicionado ao treino de hoje' : 'Exercício não encontrado');
+            }
+            this._paintExercisesList();
+            return;
+          }
+          const editBtn = e.target.closest('[data-ex-edit]');
+          if (editBtn) {
+            this._exerciseEditor.open(editBtn.dataset.exEdit);
+            return;
+          }
+          const delBtn = e.target.closest('[data-ex-del]');
+          if (delBtn) {
+            const snap = this._exerciseService.removeWithSnapshot(delBtn.dataset.exDel);
+            this._paintExercisesList();
+            if (this._picker) this._picker.refresh();
+            if (snap) {
+              this._toast.show(`Exercício "${snap.name}" excluído.`, () => {
+                this._exerciseService.restoreSnapshot(snap);
+                this._paintExercisesList();
+                if (this._picker) this._picker.refresh();
+              });
+            }
+          }
+        });
+      }
+    }
+
+    this._paintExercisesList(all, muscleName);
+  }
+
+  _paintExercisesList(allOverride = null, muscleNameOverride = null) {
+    const all = allOverride || this._exerciseService.getAllExercises();
+    const muscleName = muscleNameOverride || (id => (MUSCLE_BY_ID[id] || {}).n || '');
+    const listBox = document.querySelector('#exCatalogList');
+    const countLbl = document.querySelector('#exCountLbl');
+    if (!listBox) return;
+
+    let filtered = ExerciseSearchModel.filter(all, this._exQuery, muscleName);
+    if (this._exCat !== 'all') {
+      filtered = filtered.filter(e => {
+        const m = e.primaryMuscleId && MUSCLE_BY_ID[e.primaryMuscleId];
+        const cat = (m && m.r) || e.group || 'Cardio / aquecimento';
+        if (this._exCat === 'Cardio / aquecimento') {
+          return !MUSCLE_CATEGORIES.slice(1).some(([k]) => k === cat);
+        }
+        return cat === this._exCat;
+      });
+    }
+
+    if (countLbl) {
+      countLbl.textContent = filtered.length === all.length
+        ? `${all.length} exercícios cadastrados`
+        : `${filtered.length} de ${all.length} exercícios`;
+    }
+
+    if (!filtered.length) {
+      listBox.innerHTML = '<div class="empty">Nenhum exercício encontrado. Use <b>+ Novo exercício</b> para cadastrar.</div>';
+      return;
+    }
+
+    const inPlan = new Set(this._plan.getPlan().map(p => p.n));
+    listBox.innerHTML = filtered
+      .map(e => {
+        const mName = muscleName(e.primaryMuscleId);
+        const sub = [mName || e.group, e.defaultSeriesRaw].filter(Boolean).join(' · ');
+        const tag = e.isCustom
+          ? '<span class="tag-mini">Meu</span>'
+          : e.isEdited
+          ? '<span class="tag-mini">Editado</span>'
+          : '';
+        const selected = inPlan.has(e.name);
+        return `
+          <div class="exrow">
+            <div class="t">
+              <b>${escapeHtml(e.name)} ${tag}</b>
+              <small>${escapeHtml(sub)}</small>
+            </div>
+            <div class="ex-card-actions">
+              <button type="button" class="btn ${selected ? 'pri' : 'sec'} sm w" data-ex-add="${escapeHtml(e.name)}" aria-pressed="${selected}" aria-label="${selected ? 'Desmarcar' : 'Adicionar'} ${escapeHtml(e.name)} no treino de hoje" title="${selected ? 'Toque para desmarcar do treino de hoje' : 'Adicionar ao treino de hoje'}">${selected ? 'No treino' : '+ Hoje'}</button>
+              <button type="button" class="ib-xs" data-ex-edit="${escapeHtml(e.id)}" aria-label="Editar ${escapeHtml(e.name)}" title="Editar exercício">${Icons.get('pencil', 17)}</button>
+              <button type="button" class="ib-xs dng" data-ex-del="${escapeHtml(e.id)}" aria-label="Excluir ${escapeHtml(e.name)}" title="Excluir exercício">${Icons.get('trash-2', 17)}</button>
+            </div>
+          </div>`;
+      })
+      .join('');
   }
 }

@@ -31,7 +31,7 @@ export class MuscleSheets {
   }
 
   _addButton(name, inPlan) {
-    return `<button type="button" class="addb${inPlan ? ' on' : ''}" data-addx="${esc(name)}" aria-label="Adicionar ${esc(name)} ao treino">${Icons.get(inPlan ? 'check' : 'plus', 20)}</button>`;
+    return `<button type="button" class="addb${inPlan ? ' on' : ''}" data-addx="${esc(name)}" aria-pressed="${inPlan}" aria-label="${inPlan ? 'Desmarcar' : 'Adicionar'} ${esc(name)} do treino">${Icons.get(inPlan ? 'check' : 'plus', 20)}</button>`;
   }
 
   /** Ficha completa do músculo */
@@ -107,9 +107,26 @@ export class MuscleSheets {
     $('#muEx').onclick = e => {
       const b = e.target.closest('[data-addx]');
       if (!b) return;
-      const r = this._plan.addExercise(b.dataset.addx);
-      this._toast.show(r.added ? 'Adicionado ao treino' : (r.reason === 'duplicate' ? 'Já está no treino' : 'Exercício não encontrado'));
-      if (r.added || r.reason === 'duplicate') { b.classList.add('on'); b.innerHTML = Icons.get('check', 20); }
+      const r = this._plan.toggleExercise(b.dataset.addx);
+      if (r.removed) {
+        b.classList.remove('on');
+        b.setAttribute('aria-pressed', 'false');
+        b.innerHTML = Icons.get('plus', 20);
+        this._toast.show('Removido do treino', () => {
+          this._plan.restoreAt(r.item, r.index);
+          b.classList.add('on');
+          b.setAttribute('aria-pressed', 'true');
+          b.innerHTML = Icons.get('check', 20);
+          this._onChange();
+        });
+      } else if (r.added) {
+        b.classList.add('on');
+        b.setAttribute('aria-pressed', 'true');
+        b.innerHTML = Icons.get('check', 20);
+        this._toast.show('Adicionado ao treino');
+      } else {
+        this._toast.show('Exercício não encontrado');
+      }
       this._onChange();
     };
     this._sheet.body.querySelectorAll('[data-syn]').forEach(b => { b.onclick = () => this.openMuscle(b.dataset.syn); });
