@@ -15,7 +15,8 @@ export class WorkoutSession {
       sets: (e.sets || []).map(s => ({
         kg: Number(s.kg) || 0,
         reps: Number(s.reps) || 0,
-        done: !!s.done
+        done: !!s.done,
+        ...(s.rir !== undefined && s.rir !== '' ? { rir: Number(s.rir) } : {})
       }))
     }));
     this.note = data.note || '';
@@ -47,7 +48,7 @@ export class WorkoutSession {
         n: e.name,
         m: e.primaryMuscleId,
         sec: e.secondaryMuscleIds,
-        sets: e.sets.map(s => ({ kg: s.kg, reps: s.reps }))
+        sets: e.sets.map(s => ({ kg: s.kg, reps: s.reps, ...(s.rir !== undefined ? { rir: s.rir } : {}) }))
       }))
     };
   }

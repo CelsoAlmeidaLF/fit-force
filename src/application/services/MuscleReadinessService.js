@@ -45,11 +45,21 @@ export class MuscleReadinessService {
     state.stO[muscleId] = {
       k: statusKey,
       t: now,
-      ate: durationHours ? now + durationHours * 3600 * 1000 : null
+      ate: statusKey !== 'ok' && durationHours ? now + durationHours * 3600 * 1000 : null
     };
 
     this._storage.saveState(state);
     return state.stO[muscleId];
+  }
+
+  /** Tempo mínimo de recuperação do músculo (h); igual ao padrão do catálogo remove o ajuste. */
+  setRecoveryHours(muscleId, hours) {
+    const state = this._storage.loadState();
+    state.recH = state.recH || {};
+    const base = (MUSCLE_BY_ID[muscleId] || {}).h;
+    if (hours === base) delete state.recH[muscleId];
+    else state.recH[muscleId] = hours;
+    this._storage.saveState(state);
   }
 
   clearManualOverride(muscleId) {

@@ -14,6 +14,10 @@ export class BottomSheet {
     }
   }
 
+  get body() {
+    return this._body;
+  }
+
   isOpen() {
     return this._isOpen;
   }

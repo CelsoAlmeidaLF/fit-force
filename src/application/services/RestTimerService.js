@@ -37,8 +37,6 @@ export class RestTimerService {
     this._secondsLeft = Math.max(1, duration);
     this._targetEnd = Date.now() + this._secondsLeft * 1000;
 
-    this._notify();
-
     this._intervalId = setInterval(() => {
       const now = Date.now();
       const left = Math.max(0, Math.ceil((this._targetEnd - now) / 1000));
@@ -50,6 +48,8 @@ export class RestTimerService {
         WebAudioTimerAdapter.playRestCompletedAlert();
       }
     }, 250);
+    // Notifica só depois de armar o intervalo: `isRunning` depende dele.
+    this._notify();
   }
 
   addTime(seconds = 30) {

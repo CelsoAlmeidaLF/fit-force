@@ -3,15 +3,22 @@ import { FormatUtils } from '../../domain/utils/FormatUtils.js';
 import { SecurityRecoveryService } from '../../infrastructure/security/SecurityRecoveryService.js';
 import { BiometricsAdapter } from '../../infrastructure/security/BiometricsAdapter.js';
 import { PinPad } from '../components/PinPad.js';
+import { Icons } from '../components/Icons.js';
+import { PinLockPolicy } from '../../domain/models/PinLockPolicy.js';
+import { PinGuardService } from '../../application/services/PinGuardService.js';
+import { BackupService } from '../../application/services/BackupService.js';
 
 /**
  * Controller de Configurações, Preferências Globais e Segurança em Tela Dedicada (LGPD / Zero-Knowledge)
  */
 export class SettingsViewController {
-  constructor(storageAdapter, bottomSheet, toast) {
+  constructor(storageAdapter, bottomSheet, toast, backupService = null, historyExportService = null, themeManager = null) {
+    this._theme = themeManager;
     this._storage = storageAdapter;
     this._sheet = bottomSheet;
     this._toast = toast;
+    this._backup = backupService;
+    this._historyExport = historyExportService;
     this._activeSubTab = 'treino';
   }
 
@@ -36,9 +43,15 @@ export class SettingsViewController {
     const prog = state.prog || { on: true, inc: 2.5 };
     const isLocked = state.lockEnabled !== false && !!state.pin;
 
+    const themeMode = this._theme ? this._theme.mode : 'auto';
     container.innerHTML = `
+      <!-- SEÇÃO 0: APARÊNCIA -->
+      <div class="sec-h" style="margin-top:0"><b>Aparência</b></div>
+      <div class="glass pad form" style="margin-bottom:14px"><div class="f"><label>Tema</label>
+        <div class="segc" data-for="tema" role="group">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === themeMode}">${l}</button>`).join('')}</div></div></div>
+
       <!-- SEÇÃO 1: TREINO E FISIOLOGIA -->
-      <div class="sec-h" style="margin-top:0"><b>Treino &amp; Recuperação</b></div>
+      <div class="sec-h"><b>Treino &amp; Recuperação</b></div>
       <div class="glass pad form" style="margin-bottom:14px">
         <div class="two">
           <div class="f">
@@ -61,9 +74,9 @@ export class SettingsViewController {
         <div class="f">
           <label for="selSetMet">Intensidade de treino (MET Compêndio 2024)</label>
           <select id="selSetMet">
-            <option value="3.5" ${met === 3.5 ? 'selected' : ''}>3.5 — Leve (Musculação padrão)</option>
-            <option value="5.0" ${met === 5.0 ? 'selected' : ''}>5.0 — Moderado (Compostos pesados)</option>
-            <option value="6.0" ${met === 6.0 ? 'selected' : ''}>6.0 — Vigoroso (Alta intensidade)</option>
+            <option value="3.5" ${met === 3.5 ? 'selected' : ''}>Leve · 3,5</option>
+            <option value="5.0" ${met === 5.0 ? 'selected' : ''}>Moderado · 5,0</option>
+            <option value="6.0" ${met === 6.0 ? 'selected' : ''}>Vigoroso · 6,0</option>
           </select>
         </div>
 
@@ -116,14 +129,14 @@ export class SettingsViewController {
       <div class="sec-h"><b>Instalação do Aplicativo</b></div>
       <div class="glass pad" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">
         <div style="display:flex;align-items:center;gap:12px">
-          <span class="stat"><span class="ic t-acc"><svg class="fi ms-i" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M260-40q-24 0-42-18t-18-42v-760q0-24 18-42t42-18h440q24 0 42 18t18 42v760q0 24-18 42t-42 18H260Zm0-90v30h440v-30H260Zm0-60h440v-580H260v580Zm0-640h440v-30H260v30Zm0 0v-30 30Zm0 700v30-30Z"/></svg></span></span>
+          <span class="stat"><span class="ic t-acc">${Icons.get('smartphone', 22)}</span></span>
           <div style="flex:1">
             <b>Adicionar Fit Força à Tela Inicial</b>
             <small style="display:block;color:var(--soft);font-size:12px">PWA offline com acesso rápido instantâneo</small>
           </div>
         </div>
         <button type="button" class="btn sec block" id="btnInstalarPwaForce" style="display:flex;align-items:center;justify-content:center;gap:8px">
-          <svg class="fi ms-i" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M260-40q-24 0-42-18t-18-42v-760q0-24 18-42t42-18h440q24 0 42 18t18 42v760q0 24-18 42t-42 18H260Zm0-90v30h440v-30H260Zm0-60h440v-580H260v580Zm0-640h440v-30H260v30Zm0 0v-30 30Zm0 700v30-30Z"/></svg>
+          ${Icons.get('download', 20)}
           Instalar / Como Adicionar
         </button>
       </div>
@@ -149,7 +162,7 @@ export class SettingsViewController {
       <div class="sec-h"><b>Sobre o Aplicativo</b></div>
       <div class="glass list" style="margin-bottom:14px">
         <div class="it"><div class="t"><b>Fit Força</b><small>Versão 1.5 · Musculação Inteligente &amp; Sobrecarga Progressiva</small></div></div>
-        <button type="button" class="row" id="btnPrivacyPolicyForce"><div class="t"><b>Política de Privacidade (LGPD)</b><small>Zero-Knowledge, Local-First e sem rastreadores</small></div><svg class="fi ms-i go" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M530-481 353-658q-9-9-8.5-21t9.5-21q9-9 21.5-9t21.5 9l198 198q5 5 7 10t2 11q0 6-2 11t-7 10L396-261q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l176-176Z"/></svg></button>
+        <button type="button" class="row" id="btnPrivacyPolicyForce"><div class="t"><b>Política de Privacidade (LGPD)</b><small>Zero-Knowledge, Local-First e sem rastreadores</small></div>${Icons.get('chevron-right', 20, 'go')}</button>
         <div class="it"><div class="t"><b>Catálogo Anatômico</b><small>41 músculos mapeados com estimativa de recuperação neuromuscular</small></div></div>
       </div>
 
@@ -159,17 +172,17 @@ export class SettingsViewController {
         <p style="font-size:13px;color:var(--soft);margin:0 0 4px">Este app é gratuito e independente. Você pode apoiar o desenvolvimento ou avaliar a sua experiência:</p>
         
         <button type="button" class="btn pri block" id="btnApoiarPixForce" style="display:flex;align-items:center;justify-content:center;gap:8px">
-          <svg class="fi ms-i" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-140q-10.7 0-21.78-3.87-11.08-3.87-19.49-12.38L386-205Q262-320 171-424.5T80-643q0-90.15 60.5-150.58Q201-854 290-854q51 0 101 24.5t89 80.5q44-56 91-80.5t99-24.5q89 0 149.5 60.42Q880-733.15 880-643q0 114-91 218.5T574-205l-53 49q-8.25 8.38-19.12 12.19Q491-140 480-140Zm-26-543q-27-49-71-80t-93-31q-66 0-108 42.5t-42 108.93q0 57.57 38.88 121.22 38.88 63.66 93 123.5Q326-338 384-286.5q58 51.5 96 86.5 38-34 96-86t112-112.5q54-60.5 93-124.19T820-643q0-66-42.5-108.5T670-794q-50 0-93.5 30.5T504-683q-5 8-11 11.5t-14 3.5q-8 0-14.5-3.5T454-683Zm26 186Z"/></svg>
+          ${Icons.get('heart-handshake', 20)}
           Apoiar com PIX ou Bitcoin
         </button>
 
         <div style="display:flex;gap:10px">
           <button type="button" class="btn sec flex1" id="btnAvaliarAppForce" style="display:flex;align-items:center;justify-content:center;gap:6px">
-            <svg class="fi ms-i" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m323-245 157-94 157 95-42-178 138-120-182-16-71-168-71 167-182 16 138 120-42 178Zm157-24L294-157q-8 5-17 4.5t-16-5.5q-7-5-10.5-13t-1.5-18l49-212-164-143q-8-7-9.5-15.5t.5-16.5q2-8 9-13.5t17-6.5l217-19 84-200q4-9 12-13.5t16-4.5q8 0 16 4.5t12 13.5l84 200 217 19q10 1 17 6.5t9 13.5q2 8 .5 16.5T826-544L662-401l49 212q2 10-1.5 18T699-158q-7 5-16 5.5t-17-4.5L480-269Zm0-206Z"/></svg>
+            ${Icons.get('star', 20)}
             Avaliar (1 a 5 estrelas)
           </button>
           <button type="button" class="btn sec flex1" id="btnSugerirForce" style="display:flex;align-items:center;justify-content:center;gap:6px">
-            <svg class="fi ms-i" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M240-240 131-131q-14 14-32.5 6.34Q80-132.31 80-152v-668q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H240Zm-26-60h606v-520H140v600l74-80Zm-74 0v-520 520Zm130-99h253q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-130h420q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-130h420q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Z"/></svg>
+            ${Icons.get('message-square-text', 20)}
             Sugerir / Feedback
           </button>
         </div>
@@ -181,6 +194,13 @@ export class SettingsViewController {
   }
 
   _bindAllSettingsEvents(container, state) {
+    container.querySelectorAll('.segc[data-for="tema"] button[data-v]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!this._theme) return;
+        this._theme.set(btn.dataset.v);
+        container.querySelectorAll('.segc[data-for="tema"] button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
     // Toggle da progressão de carga
     const chkProg = container.querySelector('#chkProgOn');
     const boxProgInc = container.querySelector('#boxProgInc');
@@ -218,6 +238,20 @@ export class SettingsViewController {
       chkLock.onchange = () => {
         if (chkLock.checked && !state.pin) {
           this.promptCreatePinFlow(state);
+        } else if (!chkLock.checked && state.pin) {
+          // Desligar o bloqueio exige o PIN atual (mesmo limite de tentativas).
+          this.requirePin(
+            state,
+            'Desativar o bloqueio',
+            'Digite o PIN atual para desativar o bloqueio.',
+            () => {
+              state.lockEnabled = false;
+              this._storage.saveState(state);
+              this._sheet.close();
+              this._toast.show('Bloqueio por PIN desativado.');
+            },
+            () => this.render()
+          );
         } else {
           state.lockEnabled = chkLock.checked;
           this._storage.saveState(state);
@@ -229,13 +263,16 @@ export class SettingsViewController {
     // Alterar PIN
     const btnPin = container.querySelector('#btnChangePinForce');
     if (btnPin) {
-      btnPin.onclick = () => this.promptCreatePinFlow(state);
+      btnPin.onclick = () =>
+        this.requirePin(state, 'Alterar PIN', 'Digite o PIN atual para criar um novo.', () => this.promptCreatePinFlow(state));
     }
 
     // Emitir Certificado PDF
     const btnPdf = container.querySelector('#btnCertPdfForce');
     if (btnPdf) {
-      btnPdf.onclick = async () => {
+      btnPdf.onclick = () =>
+        this.requirePin(state, 'Certificado de Segurança', 'O certificado contém suas 12 palavras. Digite o PIN para emitir.', async () => {
+        this._sheet.close();
         await this.ensureSeed(state);
         try {
           await SecurityRecoveryService.downloadSecurityCertificate({
@@ -247,7 +284,7 @@ export class SettingsViewController {
         } catch (e) {
           this._toast.show('Erro ao emitir PDF: ' + e.message);
         }
-      };
+        });
     }
 
     // Ver 12 Palavras
@@ -255,29 +292,9 @@ export class SettingsViewController {
     if (btnWords) {
       btnWords.onclick = async () => {
         await this.ensureSeed(state);
-        if (state.pin) {
-          this._sheet.open(`
-            <h3 style="margin-top:0">Confirmação de Segurança</h3>
-            <p style="color:var(--soft);font-size:13px">Digite seu PIN para visualizar suas 12 palavras de recuperação:</p>
-            <div id="pinBoxAuthForce"></div>
-          `);
-          const box = document.querySelector('#pinBoxAuthForce');
-          if (box) {
-            PinPad.render(box, {
-              mode: 'verify',
-              title: 'Confirmar PIN',
-              sub: 'Apenas você deve visualizar este segredo.',
-              len: state.pinLen,
-              check: async v => {
-                const h = await BiometricsAdapter.hashPin(v);
-                return h === state.pin;
-              },
-              onOk: () => this.displayWordsModal(state)
-            });
-          }
-        } else {
-          this.displayWordsModal(state);
-        }
+        this.requirePin(state, 'Confirmação de Segurança', 'Digite seu PIN para visualizar suas 12 palavras de recuperação.', () =>
+          this.displayWordsModal(state)
+        );
       };
     }
 
@@ -311,49 +328,27 @@ export class SettingsViewController {
       };
     }
 
-    // 4. Dados e Backup - Exportar JSON
+    // 4. Dados e Backup - Exportar JSON (envelope do Fit Força: app/tipo/dados; sem PIN, biometria nem palavras)
     const btnJson = container.querySelector('#btnExportJsonForce');
     if (btnJson) {
       btnJson.onclick = () => {
-        const jsonStr = JSON.stringify(state, null, 2);
-        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const envelope = this._backup.buildEnvelope();
+        const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
         CsvExporterAdapter.downloadBlob(blob, `fit-forca-backup-${FormatUtils.getTodayIso()}.json`);
         this._toast.show('Backup JSON gerado com sucesso.');
       };
     }
 
-    // Exportar CSV
+    // Exportar CSV do histórico: uma linha por série (carga, repetições, RIR, volume, 1RM, kcal)
     const btnCsv = container.querySelector('#btnExportCsvForce');
     if (btnCsv) {
       btnCsv.onclick = () => {
-        const rows = [
-          ['Data', 'Duração (min)', 'Calorias (kcal)', 'Exercício', 'Série', 'Carga (kg)', 'Repetições']
-        ];
-        (state.log || []).forEach(w => {
-          const d = new Date(w.t).toISOString().slice(0, 10);
-          (w.ex || []).forEach(e => {
-            (e.s || []).forEach((s, idx) => {
-              rows.push([
-                d,
-                w.min || 0,
-                w.kc || 0,
-                `"${(e.n || '').replace(/"/g, '""')}"`,
-                idx + 1,
-                s.kg || 0,
-                s.r || 0
-              ]);
-            });
-          });
-        });
-
-        const csvContent = '\uFEFF' + rows.map(r => r.join(';')).join('\r\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        CsvExporterAdapter.downloadBlob(blob, `fit-forca-series-${FormatUtils.getTodayIso()}.csv`);
+        CsvExporterAdapter.downloadBlob(this._historyExport.buildBlob(), `fit-forca-series-${FormatUtils.getTodayIso()}.csv`);
         this._toast.show('Exportação CSV gerada com sucesso.');
       };
     }
 
-    // Importar JSON
+    // Restaurar de arquivo: backup do Fit Força (envelope) ou estado cru. O bloqueio local é preservado.
     const inpImport = container.querySelector('#inpImportJsonForce');
     if (inpImport) {
       inpImport.onchange = ev => {
@@ -361,19 +356,18 @@ export class SettingsViewController {
         if (!file) return;
         const reader = new FileReader();
         reader.onload = e => {
-          try {
-            const imported = JSON.parse(e.target.result);
-            if (imported && (imported.log || imported.plan || imported.mSt)) {
-              this._storage.saveState(imported);
-              this._toast.show('Backup restaurado! Recarregando...');
-              setTimeout(() => window.location.reload(), 1000);
-            } else {
-              this._toast.show('Arquivo de backup inválido.');
-            }
-          } catch (err) {
-            this._toast.show('Erro ao ler JSON: ' + err.message);
+          const r = this._backup.restoreFromText(String(e.target.result));
+          if (r.kind === 'fichas') {
+            this._toast.show('Esse arquivo é de fichas, não de backup. Importe em Treino › Fichas.');
+          } else if (r.error) {
+            this._toast.show(r.error);
+          } else {
+            this._toast.show('Backup restaurado! Recarregando...');
+            setTimeout(() => window.location.reload(), 1000);
           }
+          ev.target.value = '';
         };
+        reader.onerror = () => this._toast.show('Não foi possível ler o arquivo.');
         reader.readAsText(file);
       };
     }
@@ -491,9 +485,9 @@ export class SettingsViewController {
         <div class="f">
           <label for="selSetMet">Intensidade de treino (MET Compêndio 2024)</label>
           <select id="selSetMet">
-            <option value="3.5" ${met === 3.5 ? 'selected' : ''}>3.5 — Leve (Musculação padrão)</option>
-            <option value="5.0" ${met === 5.0 ? 'selected' : ''}>5.0 — Moderado (Compostos pesados)</option>
-            <option value="6.0" ${met === 6.0 ? 'selected' : ''}>6.0 — Vigoroso (Alta intensidade)</option>
+            <option value="3.5" ${met === 3.5 ? 'selected' : ''}>Leve · 3,5</option>
+            <option value="5.0" ${met === 5.0 ? 'selected' : ''}>Moderado · 5,0</option>
+            <option value="6.0" ${met === 6.0 ? 'selected' : ''}>Vigoroso · 6,0</option>
           </select>
         </div>
 
@@ -585,6 +579,20 @@ export class SettingsViewController {
       chkLock.onchange = () => {
         if (chkLock.checked && !state.pin) {
           this.promptCreatePinFlow(state);
+        } else if (!chkLock.checked && state.pin) {
+          // Desligar o bloqueio exige o PIN atual (mesmo limite de tentativas).
+          this.requirePin(
+            state,
+            'Desativar o bloqueio',
+            'Digite o PIN atual para desativar o bloqueio.',
+            () => {
+              state.lockEnabled = false;
+              this._storage.saveState(state);
+              this._sheet.close();
+              this._toast.show('Bloqueio por PIN desativado.');
+            },
+            () => this.render()
+          );
         } else {
           state.lockEnabled = chkLock.checked;
           this._storage.saveState(state);
@@ -596,13 +604,16 @@ export class SettingsViewController {
     // Alterar PIN
     const btnPin = container.querySelector('#btnChangePinForce');
     if (btnPin) {
-      btnPin.onclick = () => this.promptCreatePinFlow(state);
+      btnPin.onclick = () =>
+        this.requirePin(state, 'Alterar PIN', 'Digite o PIN atual para criar um novo.', () => this.promptCreatePinFlow(state));
     }
 
     // Emitir Certificado PDF
     const btnPdf = container.querySelector('#btnCertPdfForce');
     if (btnPdf) {
-      btnPdf.onclick = async () => {
+      btnPdf.onclick = () =>
+        this.requirePin(state, 'Certificado de Segurança', 'O certificado contém suas 12 palavras. Digite o PIN para emitir.', async () => {
+        this._sheet.close();
         await this.ensureSeed(state);
         try {
           await SecurityRecoveryService.downloadSecurityCertificate({
@@ -614,7 +625,7 @@ export class SettingsViewController {
         } catch (e) {
           this._toast.show('Erro ao emitir PDF: ' + e.message);
         }
-      };
+        });
     }
 
     // Ver 12 Palavras
@@ -622,29 +633,9 @@ export class SettingsViewController {
     if (btnWords) {
       btnWords.onclick = async () => {
         await this.ensureSeed(state);
-        if (state.pin) {
-          this._sheet.open(`
-            <h3 style="margin-top:0">Confirmação de Segurança</h3>
-            <p style="color:var(--soft);font-size:13px">Digite seu PIN para visualizar suas 12 palavras de recuperação:</p>
-            <div id="pinBoxAuthForce"></div>
-          `);
-          const box = document.querySelector('#pinBoxAuthForce');
-          if (box) {
-            PinPad.render(box, {
-              mode: 'verify',
-              title: 'Confirmar PIN',
-              sub: 'Apenas você deve visualizar este segredo.',
-              len: state.pinLen,
-              check: async v => {
-                const h = await BiometricsAdapter.hashPin(v);
-                return h === state.pin;
-              },
-              onOk: () => this.displayWordsModal(state)
-            });
-          }
-        } else {
-          this.displayWordsModal(state);
-        }
+        this.requirePin(state, 'Confirmação de Segurança', 'Digite seu PIN para visualizar suas 12 palavras de recuperação.', () =>
+          this.displayWordsModal(state)
+        );
       };
     }
 
@@ -708,7 +699,8 @@ export class SettingsViewController {
     const btnJson = container.querySelector('#btnExportJsonForce');
     if (btnJson) {
       btnJson.onclick = () => {
-        const jsonStr = JSON.stringify(state, null, 2);
+        // O arquivo de backup nunca leva PIN, biometria nem as 12 palavras de recuperação.
+        const jsonStr = JSON.stringify(SettingsViewController.stripSecurityFields(state), null, 2);
         const blob = new Blob([jsonStr], { type: 'application/json' });
         CsvExporterAdapter.downloadBlob(blob, `fit-forca-backup-${FormatUtils.getTodayIso()}.json`);
         this._toast.show('Backup JSON gerado com sucesso.');
@@ -757,7 +749,8 @@ export class SettingsViewController {
           try {
             const imported = JSON.parse(e.target.result);
             if (imported && (imported.log || imported.plan || imported.mSt)) {
-              this._storage.saveState(imported);
+              // Restaurar dados não pode remover nem trocar o bloqueio deste aparelho.
+              this._storage.saveState(SettingsViewController.keepLocalSecurity(imported, this._storage.loadState()));
               this._toast.show('Backup restaurado! Recarregando...');
               setTimeout(() => window.location.reload(), 1000);
             } else {
@@ -830,17 +823,17 @@ export class SettingsViewController {
         <p style="font-size:13px;color:var(--soft);margin:0 0 4px">Este app é gratuito e independente. Você pode apoiar o desenvolvimento ou avaliar a sua experiência:</p>
         
         <button type="button" class="btn pri block" id="btnApoiarPixForce" style="display:flex;align-items:center;justify-content:center;gap:8px">
-          <svg class="fi ms-i" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-140q-10.7 0-21.78-3.87-11.08-3.87-19.49-12.38L386-205Q262-320 171-424.5T80-643q0-90.15 60.5-150.58Q201-854 290-854q51 0 101 24.5t89 80.5q44-56 91-80.5t99-24.5q89 0 149.5 60.42Q880-733.15 880-643q0 114-91 218.5T574-205l-53 49q-8.25 8.38-19.12 12.19Q491-140 480-140Zm-26-543q-27-49-71-80t-93-31q-66 0-108 42.5t-42 108.93q0 57.57 38.88 121.22 38.88 63.66 93 123.5Q326-338 384-286.5q58 51.5 96 86.5 38-34 96-86t112-112.5q54-60.5 93-124.19T820-643q0-66-42.5-108.5T670-794q-50 0-93.5 30.5T504-683q-5 8-11 11.5t-14 3.5q-8 0-14.5-3.5T454-683Zm26 186Z"/></svg>
+          ${Icons.get('heart-handshake', 20)}
           Apoiar com PIX ou Bitcoin
         </button>
 
         <div style="display:flex;gap:10px">
           <button type="button" class="btn sec flex1" id="btnAvaliarAppForce" style="display:flex;align-items:center;justify-content:center;gap:6px">
-            <svg class="fi ms-i" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m323-245 157-94 157 95-42-178 138-120-182-16-71-168-71 167-182 16 138 120-42 178Zm157-24L294-157q-8 5-17 4.5t-16-5.5q-7-5-10.5-13t-1.5-18l49-212-164-143q-8-7-9.5-15.5t.5-16.5q2-8 9-13.5t17-6.5l217-19 84-200q4-9 12-13.5t16-4.5q8 0 16 4.5t12 13.5l84 200 217 19q10 1 17 6.5t9 13.5q2 8 .5 16.5T826-544L662-401l49 212q2 10-1.5 18T699-158q-7 5-16 5.5t-17-4.5L480-269Zm0-206Z"/></svg>
+            ${Icons.get('star', 20)}
             Avaliar (1 a 5 estrelas)
           </button>
           <button type="button" class="btn sec flex1" id="btnSugerirForce" style="display:flex;align-items:center;justify-content:center;gap:6px">
-            <svg class="fi ms-i" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M240-240 131-131q-14 14-32.5 6.34Q80-132.31 80-152v-668q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H240Zm-26-60h606v-520H140v600l74-80Zm-74 0v-520 520Zm130-99h253q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-130h420q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-130h420q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Z"/></svg>
+            ${Icons.get('message-square-text', 20)}
             Sugerir / Feedback
           </button>
         </div>
@@ -881,7 +874,43 @@ export class SettingsViewController {
     }
   }
 
+  /**
+   * Exige o PIN atual antes de uma ação sensível. Sem PIN definido, executa direto.
+   * Usa o mesmo limite de tentativas do bloqueio de entrada (contadores persistidos).
+   * onCancel roda se a folha for fechada sem acertar o PIN.
+   */
+  requirePin(state, title, sub, onOk, onCancel = null) {
+    const current = this._storage.loadState();
+    if (!current.pin) {
+      onOk();
+      return;
+    }
+    let confirmed = false;
+    this._sheet.open(
+      `<h3 style="margin-top:0">${title}</h3><div id="pinBoxGuardForce"></div>`,
+      () => {
+        if (!confirmed && onCancel) onCancel();
+      }
+    );
+    const box = document.querySelector('#pinBoxGuardForce');
+    if (!box) return;
+    PinPad.render(box, {
+      mode: 'verify',
+      title: 'Confirmar PIN',
+      sub,
+      ...PinGuardService.padOptions(this._storage),
+      onOk: () => {
+        confirmed = true;
+        PinGuardService.registerSuccess(this._storage);
+        PinLockPolicy.registerSuccess(state);
+        PinPad.clearActive();
+        onOk();
+      }
+    });
+  }
+
   promptCreatePinFlow(state) {
+    const hadSeed = !!(state.seedWords && state.seedHash);
     this._sheet.open(`
       <h3 style="margin-top:0">Definir PIN de Acesso</h3>
       <p style="font-size:13px;color:var(--soft)">Digite de 4 a 6 dígitos para o seu PIN:</p>
@@ -892,25 +921,62 @@ export class SettingsViewController {
     if (box) {
       PinPad.renderCreationFlow(box, {
         onDone: async pinValue => {
-          state.pin = await BiometricsAdapter.hashPin(pinValue);
+          try {
+            state.pin = await BiometricsAdapter.createPinRecord(pinValue);
+          } catch (e) {
+            this._toast.show('Não foi possível salvar o PIN: ' + e.message);
+            return;
+          }
           state.pinLen = pinValue.length;
           state.lockEnabled = true;
+          PinLockPolicy.registerSuccess(state);
+          delete state.pinPending;
           await this.ensureSeed(state);
           this._storage.saveState(state);
           PinPad.clearActive();
-          this._sheet.close();
-          this._toast.show('PIN de Acesso definido com sucesso!');
-          this.render();
+          const done = () => {
+            this._toast.show('PIN de Acesso definido com sucesso!');
+            this.render();
+            if (hadSeed) this._sheet.close();
+            else this.displayWordsModal(state); // primeira vez: mostra as 12 palavras para guardar
+          };
+          let bioOk = false;
+          try {
+            bioOk = !state.bio && (await BiometricsAdapter.isBiometricsAvailable());
+          } catch (_) {}
+          if (!bioOk) {
+            done();
+            return;
+          }
+          PinPad.renderBioOffer(box, {
+            onYes: async () => {
+              state.bio = await BiometricsAdapter.registerBiometrics();
+              this._storage.saveState(state);
+              done();
+            },
+            onNo: done
+          });
         }
       });
     }
   }
 
+  // A regra (o que nunca vai no arquivo e nunca é trocado ao restaurar) vive no BackupService.
+  static SECURITY_FIELDS = BackupService.SECURITY_FIELDS;
+
+  static stripSecurityFields(state) {
+    return BackupService.stripSecurityFields(state);
+  }
+
+  static keepLocalSecurity(imported, current) {
+    return BackupService.keepLocalSecurity(imported, current);
+  }
+
   async ensureSeed(state) {
     if (!state.seedWords || !state.seedHash) {
-      const entropy = SecurityRecoveryService.generateEntropyWords();
-      state.seedWords = entropy.words;
-      state.seedHash = await SecurityRecoveryService.computeSeedHash(entropy.words);
+      const seed = await SecurityRecoveryService.generateSeed();
+      state.seedWords = seed.words;
+      state.seedHash = seed.hash;
       this._storage.saveState(state);
     }
   }

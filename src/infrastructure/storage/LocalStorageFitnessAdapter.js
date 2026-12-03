@@ -1,4 +1,5 @@
 import { IFitnessStoragePort } from '../../domain/ports/IFitnessStoragePort.js';
+import { HistoricalRecordsModel } from '../../domain/models/HistoricalRecordsModel.js';
 
 /**
  * Adaptador de Infraestrutura: Armazenamento Local-First via LocalStorage
@@ -27,6 +28,15 @@ export class LocalStorageFitnessAdapter extends IFitnessStoragePort {
 
     this._applyMigrations(state);
     return state;
+  }
+
+  /** true se já existe estado salvo neste aparelho (distingue primeiro acesso de usuário existente). */
+  hasPersistedState() {
+    try {
+      return localStorage.getItem(this._storageKey) !== null;
+    } catch (e) {
+      return false;
+    }
   }
 
   saveState(state) {
@@ -100,7 +110,7 @@ export class LocalStorageFitnessAdapter extends IFitnessStoragePort {
   _createDefaultState() {
     const h = 3600 * 1000;
     const now = Date.now();
-    return {
+    const state = {
       sample: true,
       mode: 'auto',
       plan: [],
@@ -150,6 +160,11 @@ export class LocalStorageFitnessAdapter extends IFitnessStoragePort {
       autor: '',
       stO: {}
     };
+    // As cargas do exemplo já alimentam "última carga" e evolução, como no backup v1.6.
+    const derived = HistoricalRecordsModel.compute(state.log);
+    state.ult = derived.ult;
+    state.hc = derived.hc;
+    return state;
   }
 
   _applyMigrations(state) {
@@ -168,7 +183,14 @@ export class LocalStorageFitnessAdapter extends IFitnessStoragePort {
 
     state.plan = (state.plan || []).map(p => ({ ...p, sets: +p.sets || 3 }));
     state.ult = state.ult || {};
+    // `hc` aceita os dois formatos (lista por dia do backup v1.6, ou objeto do app anterior);
+    // o formato antigo é reconstruído a partir do histórico para o canônico (lista por dia).
     state.hc = state.hc || {};
+    if (!HistoricalRecordsModel.isCanonical(state.hc)) {
+      const derived = HistoricalRecordsModel.compute(state.log);
+      state.hc = derived.hc;
+      if (!Object.keys(state.ult).length) state.ult = derived.ult;
+    }
     state.rest = state.rest || 90;
     state.restEx = state.restEx || {};
     state.recH = state.recH || {};

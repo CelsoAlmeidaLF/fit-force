@@ -1,16 +1,23 @@
 /* Fit Força — service worker modular. Troque VERSAO a cada atualização do app. */
-const VERSAO = 'forca-v1.6.10-20261123';
+const VERSAO = 'forca-v1.6.20-20261202';
 const ARQUIVOS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './src/Program.js',
   './src/ui/styles/styles.css',
-  './src/ui/styles/material-symbols-rounded.woff2',
+  './src/apoio/stk-pkt-financ-icons.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
+  './assets/corpo/front-light.webp',
+  './assets/corpo/front-dark.webp',
+  './assets/corpo/back-light.webp',
+  './assets/corpo/back-dark.webp',
+  './src/domain/catalogs/BodyMap.js',
+  './src/ui/components/BodyMapRenderer.js',
+  './src/ui/components/MuscleSheets.js',
   './src/apoio/apoio.css',
   './src/apoio/stk-pkt-doacao.js',
   './src/apoio/stk-pkt-feedback.js',
