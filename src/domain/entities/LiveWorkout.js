@@ -95,6 +95,28 @@ export class LiveWorkout {
     return s.done;
   }
 
+  /** Desmarca todas as séries de um exercício marcado por engano. */
+  uncheckExercise(exIdx) {
+    const e = this.exercises[exIdx];
+    if (!e) return false;
+    let changed = false;
+    e.sets.forEach(s => {
+      if (s.done) {
+        s.done = false;
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
+  /** Remove uma série extra (mantém pelo menos 1 série no exercício). */
+  removeSet(exIdx, sIdx) {
+    const e = this.exercises[exIdx];
+    if (!e || e.sets.length <= 1 || !e.sets[sIdx]) return false;
+    e.sets.splice(sIdx, 1);
+    return true;
+  }
+
   /** "+ Série": repete carga e repetições da última série. */
   addSet(exIdx) {
     const e = this.exercises[exIdx];

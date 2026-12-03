@@ -1,0 +1,113 @@
+import { escapeHtml } from '../../../domain/utils/HtmlSanitizer.js';
+
+/**
+ * Seção de Aparência, Treino & Recuperação das Configurações (Fit Força)
+ */
+export class TrainingSettingsSection {
+  static renderMarkup({ state, crossWeight, themeMode }) {
+    const currentWeight = Number(state.peso || crossWeight || 80);
+    const rest = Number(state.rest || 90);
+    const met = Number(state.met || 3.5);
+    const prog = state.prog || { on: true, inc: 2.5 };
+
+    return `
+      <!-- SEÇÃO 0: APARÊNCIA -->
+      <div class="sec-h" style="margin-top:0"><b>Aparência</b></div>
+      <div class="glass pad form" style="margin-bottom:14px"><div class="f"><label>Tema</label>
+        <div class="segc" data-for="tema" role="group">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]
+          .map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === themeMode}">${l}</button>`)
+          .join('')}</div></div></div>
+
+      <!-- SEÇÃO 1: TREINO E FISIOLOGIA -->
+      <div class="sec-h"><b>Treino &amp; Recuperação</b></div>
+      <div class="glass pad form" style="margin-bottom:14px">
+        <div class="two">
+          <div class="f">
+            <label for="inpSetWeight">Peso corporal</label>
+            <div class="unit-wrap">
+              <input type="number" id="inpSetWeight" value="${escapeHtml(currentWeight)}" step="0.5" inputmode="decimal">
+              <span class="unit">kg</span>
+            </div>
+          </div>
+          <div class="f">
+            <label for="inpSetRest">Descanso entre séries</label>
+            <div class="unit-wrap">
+              <input type="number" id="inpSetRest" value="${escapeHtml(rest)}" step="15" min="15" max="600" inputmode="numeric">
+              <span class="unit">seg</span>
+            </div>
+          </div>
+        </div>
+        ${crossWeight ? `<small style="color:var(--ok);font-size:12px;margin:-4px 0 2px 2px;display:block">Sincronizado: ${escapeHtml(crossWeight)} kg</small>` : ''}
+
+        <div class="f">
+          <label for="selSetMet">Intensidade de treino (MET Compêndio 2024)</label>
+          <select id="selSetMet">
+            <option value="3.5" ${met === 3.5 ? 'selected' : ''}>Leve · 3,5</option>
+            <option value="5.0" ${met === 5.0 ? 'selected' : ''}>Moderado · 5,0</option>
+            <option value="6.0" ${met === 6.0 ? 'selected' : ''}>Vigoroso · 6,0</option>
+          </select>
+        </div>
+
+        <label class="swl" style="padding:4px 0">
+          <span>
+            <b style="display:block;font-weight:600">Progressão automática de carga</b>
+            <small style="color:var(--soft);display:block;margin-top:2px">Sugere aumento de peso ao atingir o teto de repetições</small>
+          </span>
+          <input type="checkbox" class="sw" id="chkProgOn" ${prog.on ? 'checked' : ''}>
+        </label>
+
+        <div class="f" id="boxProgInc" style="${prog.on ? '' : 'display:none;'}">
+          <label for="selProgInc">Aumento sugerido por padrão</label>
+          <select id="selProgInc">
+            <option value="1" ${prog.inc === 1 ? 'selected' : ''}>1 kg (Halteres / Isolados)</option>
+            <option value="2.5" ${prog.inc === 2.5 ? 'selected' : ''}>2.5 kg (Recomendado / Compostos)</option>
+            <option value="5" ${prog.inc === 5 ? 'selected' : ''}>5 kg (Agachamento / Terra)</option>
+          </select>
+        </div>
+
+        <button type="button" class="btn pri block" id="btnSaveTreinoCfg" style="margin-top:4px">Salvar Preferências de Treino</button>
+      </div>
+    `;
+  }
+
+  static bindEvents(container, state, { storage, theme, toast }) {
+    container.querySelectorAll('.segc[data-for="tema"] button[data-v]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!theme) return;
+        theme.set(btn.dataset.v);
+        container
+          .querySelectorAll('.segc[data-for="tema"] button')
+          .forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
+
+    const chkProg = container.querySelector('#chkProgOn');
+    const boxProgInc = container.querySelector('#boxProgInc');
+    if (chkProg && boxProgInc) {
+      chkProg.onchange = () => {
+        boxProgInc.style.display = chkProg.checked ? '' : 'none';
+      };
+    }
+
+    const btnSave = container.querySelector('#btnSaveTreinoCfg');
+    if (btnSave) {
+      btnSave.onclick = () => {
+        const inpWeight = container.querySelector('#inpSetWeight');
+        const inpRest = container.querySelector('#inpSetRest');
+        const selMet = container.querySelector('#selSetMet');
+        const selInc = container.querySelector('#selProgInc');
+
+        if (inpWeight) state.peso = Number(inpWeight.value) || 80;
+        if (inpRest) state.rest = Number(inpRest.value) || 90;
+        if (selMet) state.met = Number(selMet.value) || 3.5;
+        state.prog = {
+          on: chkProg ? chkProg.checked : true,
+          inc: selInc ? Number(selInc.value) || 2.5 : 2.5
+        };
+
+        storage.saveState(state);
+        toast.show('Preferências de treino salvas com sucesso.');
+      };
+    }
+  }
+}

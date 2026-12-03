@@ -1,6 +1,7 @@
 /**
  * Política de Tentativas de PIN (Domain, pura e sem I/O)
  * Limita força bruta local: 5 erros livres, depois atraso crescente persistido no estado.
+ * Fonte canônica: stk-fit-core
  */
 export const PIN_FREE_ATTEMPTS = 5;
 const DELAYS_MS = [30000, 60000, 300000, 900000];

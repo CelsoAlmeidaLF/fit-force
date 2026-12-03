@@ -31,6 +31,8 @@
     <div class="glass ready"><div class="rk" id="rk"></div><div><div class="body" id="bodyHoje"></div><div style="margin-top:8px" id="vHojeSeg"></div></div></div>
     <button type="button" class="btn sec" id="stAll" style="margin:12px auto 0">Ajustar status dos músculos</button>
     <p class="note">Selos: visto = pronto · ampulheta = quase pronto · lua = recuperando. A recuperação cresce com o número de séries; músculos secundários contam pela metade. Toque numa região para ver os músculos.</p>
+    <div class="sec-h"><b>Minhas fichas de treino</b><button type="button" class="link" id="hojeNewFicha">+ Nova ficha</button></div>
+    <div id="hojeFichas"></div>
     <div class="sec-h"><b>Treino sugerido para hoje</b></div>
     <div id="sugTabs"></div>
     <div id="sug"></div>
@@ -50,6 +52,7 @@
     <div class="tabs" data-for="trv" role="group"><button type="button" data-v="hoje" aria-pressed="true">Hoje</button><button type="button" data-v="fichas" aria-pressed="false">Fichas</button><button type="button" data-v="hist" aria-pressed="false">Histórico</button><button type="button" data-v="ex" aria-pressed="false">Exercícios</button></div>
     <div id="tv-hoje">
       <div id="fAlert"></div>
+      <div id="hojeFichaBar"></div>
       <div class="glass list" id="plan"></div>
       <div style="margin-top:12px" id="addBox"></div>
       <div id="planAct"></div>
