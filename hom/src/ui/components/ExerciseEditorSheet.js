@@ -77,22 +77,41 @@ export class ExerciseEditorSheet {
           </div>
         </div>
 
-        <details class="glass acc" style="margin:2px 0">
-          <summary style="padding:10px 12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600">
-            <span>Músculos secundários (opcional · <span id="exSecCount">${currentSec.size}</span>)</span>
-            ${Icons.get('chevron-down', 18)}
+        <details class="glass sec-acc" id="exSecAcc">
+          <summary class="sec-head">
+            <span class="sec-head-t">Músculos secundários <small>(opcional)</small></span>
+            <span class="sec-head-r">
+              <span class="sec-badge" id="exSecCount">${currentSec.size}</span>
+              ${Icons.get('chevron-down', 18)}
+            </span>
           </summary>
-          <div id="exSecGrid" style="padding:8px 12px 12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;max-height:170px;overflow-y:auto">
-            ${MUSCLE_CATALOG.slice()
-              .sort((a, b) => a.n.localeCompare(b.n, 'pt'))
-              .map(m => {
-                const checked = currentSec.has(m.id);
-                return `<label class="sec-chip${checked ? ' on' : ''}">
-                  <input type="checkbox" value="${escapeHtml(m.id)}"${checked ? ' checked' : ''} hidden>
-                  <span>${escapeHtml(m.n)}</span>
-                </label>`;
-              })
-              .join('')}
+          <div class="sec-panel">
+            <div class="sec-tools">
+              <div class="pk sec-search">
+                ${Icons.get('search', 16)}
+                <input class="pkq" id="exSecBusca" type="text" placeholder="Filtrar músculo…" autocomplete="off" aria-label="Filtrar músculos secundários">
+              </div>
+              <button type="button" class="btn sec auto sec-clr" id="exSecLimpar"${currentSec.size ? '' : ' disabled'}>Limpar</button>
+            </div>
+            <div id="exSecGrid" class="sec-list" role="group" aria-label="Lista de músculos secundários">
+              ${groupedMuscles
+                .map(
+                  grp => `<div class="sec-grp" data-sec-grp>
+                    <div class="sec-grp-t">${escapeHtml(grp.catLabel)}</div>
+                    ${grp.items
+                      .map(m => {
+                        const checked = currentSec.has(m.id);
+                        return `<label class="sec-row${checked ? ' on' : ''}" data-sec-name="${escapeHtml(m.n.toLowerCase())}">
+                          <input type="checkbox" value="${escapeHtml(m.id)}"${checked ? ' checked' : ''}>
+                          <span>${escapeHtml(m.n)}</span>
+                        </label>`;
+                      })
+                      .join('')}
+                  </div>`
+                )
+                .join('')}
+              <div class="sec-empty" id="exSecEmpty" hidden>Nenhum músculo encontrado.</div>
+            </div>
           </div>
         </details>
 
@@ -121,14 +140,48 @@ export class ExerciseEditorSheet {
 
     const secGrid = document.querySelector('#exSecGrid');
     const secCount = document.querySelector('#exSecCount');
+    const secBusca = document.querySelector('#exSecBusca');
+    const secLimpar = document.querySelector('#exSecLimpar');
+    const secEmpty = document.querySelector('#exSecEmpty');
+    const syncSecCount = () => {
+      const total = secGrid ? secGrid.querySelectorAll('input:checked').length : 0;
+      if (secCount) secCount.textContent = String(total);
+      if (secLimpar) secLimpar.disabled = total === 0;
+    };
     if (secGrid) {
       secGrid.addEventListener('change', e => {
         const inp = e.target;
         if (!inp || inp.type !== 'checkbox') return;
-        const lbl = inp.closest('.sec-chip');
+        const lbl = inp.closest('.sec-row');
         if (lbl) lbl.classList.toggle('on', inp.checked);
-        if (secCount) secCount.textContent = String(secGrid.querySelectorAll('input:checked').length);
+        syncSecCount();
       });
+    }
+    if (secBusca && secGrid) {
+      secBusca.addEventListener('input', () => {
+        const q = secBusca.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        let visiveis = 0;
+        secGrid.querySelectorAll('[data-sec-grp]').forEach(grp => {
+          let grpVis = 0;
+          grp.querySelectorAll('.sec-row').forEach(row => {
+            const nm = (row.dataset.secName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const show = !q || nm.includes(q);
+            row.hidden = !show;
+            if (show) { grpVis++; visiveis++; }
+          });
+          grp.hidden = grpVis === 0;
+        });
+        if (secEmpty) secEmpty.hidden = visiveis > 0;
+      });
+    }
+    if (secLimpar && secGrid) {
+      secLimpar.onclick = () => {
+        secGrid.querySelectorAll('input:checked').forEach(inp => {
+          inp.checked = false;
+          inp.closest('.sec-row')?.classList.remove('on');
+        });
+        syncSecCount();
+      };
     }
 
     const frm = document.querySelector('#frmExEditor');
