@@ -1,5 +1,10 @@
 # Changelog — Fit Força
 
+## [1.10.2] - 2026-12-04
+### Corrigido (`fix`)
+- **Responsividade multi-tela (`styles.css` + `stk-fit-core` `tokens-base.css` v1.0.2):** adicionados breakpoints canônicos de Tablet (`>= 600px`, container `760px`, grade `3` colunas), Notebook (`>= 1024px`, container `1040px`, grade `4` colunas) e Monitor Grande (`>= 1200px`, container `1200px`, grade `5` colunas, `.sheet` flutuante arredondada), eliminando a trava mobile-only de `480px`.
+- **Acessibilidade tátil em telas pequenas (`<= 360px`):** `.del` e `.btn.sm` com alvo mínimo `--stk-touch-min` (`44px`) e `.stp2 button` elevado de `28px` para `36px`.
+
 ## [1.10.1] - 2026-12-04
 ### Segurança & Hardening
 - **Bypass de recuperação de PIN corrigido (`SecurityRecoveryService`):** rejeita frases BIP39 arbitrárias sem correspondência criptográfica com `seedHash`.
