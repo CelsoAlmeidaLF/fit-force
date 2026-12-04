@@ -1,5 +1,5 @@
 /* Fit Força — service worker modular. Troque VERSAO a cada atualização do app. */
-const VERSAO = 'forca-v1.10.3-20261204';
+const VERSAO = 'forca-v1.10.4-20261204';
 const ARQUIVOS = [
   './',
   './index.html',
