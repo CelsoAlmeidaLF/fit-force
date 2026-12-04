@@ -16,19 +16,20 @@ export class HistoricalRecordsModel {
   }
 
   static compute(log = []) {
-    const hc = {};
-    const ult = {};
+    const hc = Object.create(null);
+    const ult = Object.create(null);
     [...log].sort((a, b) => a.t - b.t).forEach(w => {
       const d = HistoricalRecordsModel.isoDay(w.t);
       (w.ex || []).forEach(x => {
+        if (!x || !x.n || x.n === '__proto__' || x.n === 'constructor' || x.n === 'prototype') return;
         const sets = Array.isArray(x.sets) ? x.sets : [];
         if (!sets.length) return;
-        ult[x.n] = sets.map(s => ({ kg: s.kg, reps: s.reps }));
-        const kgs = sets.map(s => Number(s.kg) || 0);
+        ult[x.n] = sets.map(s => ({ kg: Math.max(0, Number(s.kg) || 0), reps: Math.max(0, Number(s.reps) || 0) }));
+        const kgs = sets.map(s => Math.max(0, Number(s.kg) || 0));
         const maxKg = Math.max(...kgs);
         if (!(maxKg > 0)) return;
-        const vol = sets.reduce((a, s) => a + (Number(s.kg) || 0) * (Number(s.reps) || 0), 0);
-        const e1 = Math.max(...sets.map(s => OneRepMaxModel.estimate1RM(Number(s.kg) || 0, Number(s.reps) || 0)));
+        const vol = sets.reduce((a, s) => a + Math.max(0, Number(s.kg) || 0) * Math.max(0, Number(s.reps) || 0), 0);
+        const e1 = Math.max(...sets.map(s => OneRepMaxModel.estimate1RM(Math.max(0, Number(s.kg) || 0), Math.max(0, Number(s.reps) || 0))));
         const list = hc[x.n] = hc[x.n] || [];
         const day = list.find(h => h.d === d);
         if (day) {
@@ -47,7 +48,7 @@ export class HistoricalRecordsModel {
         mx = Math.max(mx, h.kg);
       });
     }
-    return { hc, ult };
+    return { hc: { ...hc }, ult: { ...ult } };
   }
 
   /** true se `hc` já está no formato canônico (lista por exercício). */

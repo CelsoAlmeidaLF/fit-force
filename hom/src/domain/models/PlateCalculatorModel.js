@@ -12,7 +12,8 @@ export class PlateCalculatorModel {
    */
   static calculatePlates(targetTotalKg, barWeightKg = 20) {
     const target = Number(targetTotalKg) || 0;
-    const bar = Number(barWeightKg) || 20;
+    const rawBar = Number(barWeightKg);
+    const bar = Number.isFinite(rawBar) && rawBar >= 0 ? rawBar : 20;
 
     if (target <= bar) {
       return {

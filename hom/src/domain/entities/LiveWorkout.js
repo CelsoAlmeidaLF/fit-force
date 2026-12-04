@@ -153,7 +153,7 @@ export class LiveWorkout {
       m: e.primaryMuscleId,
       sec: e.secondaryMuscleIds || [],
       sets: e.sets.filter(s => s.done).map(s => {
-        const o = { kg: toNum(s.kg), reps: toNum(s.reps) };
+        const o = { kg: Math.max(0, toNum(s.kg)), reps: Math.max(0, toNum(s.reps)) };
         if (String(s.rir ?? '').trim() !== '') o.rir = Math.max(0, Math.min(10, parseInt(s.rir, 10) || 0));
         return o;
       })

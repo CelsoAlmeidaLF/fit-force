@@ -20,6 +20,36 @@ export class LocalStorageFitnessAdapter extends IFitnessStoragePort {
     this._passphrase = null;
     this._vaultEncrypted = this._readVaultMeta();
     this._vaultLocked = this._vaultEncrypted;
+    this._writeQueue = Promise.resolve();
+  }
+
+  _enqueueVaultWrite(fn) {
+    this._writeQueue = this._writeQueue.then(fn, fn).catch(err => {
+      console.error('[LocalStorageFitnessAdapter] Falha na fila IndexedDB:', err);
+    });
+    return this._writeQueue;
+  }
+
+  async flushVault() {
+    await this._writeQueue;
+  }
+
+  async wipeAllData() {
+    await this.flushVault();
+    this._cachedState = null;
+    this._passphrase = null;
+    this._vaultEncrypted = false;
+    this._vaultLocked = false;
+    try {
+      await this._vault.deleteKey(this._storageKey);
+    } catch (err) {
+      console.warn('[LocalStorageFitnessAdapter] Falha ao limpar IndexedDB:', err);
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(this._storageKey);
+      localStorage.removeItem(this._storageKey + VAULT_META_SUFFIX);
+    }
+    return true;
   }
 
   _readVaultMeta() {
@@ -123,7 +153,7 @@ export class LocalStorageFitnessAdapter extends IFitnessStoragePort {
       const totalSets = (w.ex || []).reduce((acc, e) => acc + (Array.isArray(e.sets) ? e.sets.length : 0), 0);
       return {
         id: 'ff-' + w.id,
-        d: new Date(w.t || Date.now()).toISOString().slice(0, 10),
+        d: HistoricalRecordsModel.isoDay(w.t || Date.now()),
         ts: w.t || Date.now(),
         tipo: `Musculação · Fit Força (${(w.ex || []).length} exercício(s), ${totalSets} séries)`,
         ic: 'dumb',
@@ -155,7 +185,7 @@ export class LocalStorageFitnessAdapter extends IFitnessStoragePort {
   loadState() {
     if (this._cachedState) {
       this._applyMigrations(this._cachedState);
-      return this._cachedState;
+      return structuredClone(this._cachedState);
     }
     let state = null;
     try {
@@ -191,12 +221,16 @@ export class LocalStorageFitnessAdapter extends IFitnessStoragePort {
   }
 
   saveState(state) {
+    if (this._vaultEncrypted && !this._passphrase) {
+      console.error('[LocalStorageFitnessAdapter] Bloqueado: tentativa de salvar com cofre cifrado fechado.');
+      return false;
+    }
+    const snapshot = structuredClone(state);
     try {
-      this._cachedState = state;
+      this._cachedState = snapshot;
       if (this._vaultEncrypted && this._passphrase) {
-        this._vault.saveRecord(this._storageKey, state, this._passphrase).catch(err => {
-          console.error('[LocalStorageFitnessAdapter] Falha ao persistir cofre IndexedDB:', err);
-        });
+        const pass = this._passphrase;
+        this._enqueueVaultWrite(() => this._vault.saveRecord(this._storageKey, snapshot, pass));
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem(this._storageKey, JSON.stringify({ __vaultProtected: true, engine: 'indexeddb-aes-gcm' }));
         }
@@ -204,16 +238,15 @@ export class LocalStorageFitnessAdapter extends IFitnessStoragePort {
       }
 
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(this._storageKey, JSON.stringify(state));
+        localStorage.setItem(this._storageKey, JSON.stringify(snapshot));
       }
-      this._vault.saveRecord(this._storageKey, state, null).catch(err => {
-        console.warn('[LocalStorageFitnessAdapter] Espelho IndexedDB não gravado:', err);
-      });
+      this._enqueueVaultWrite(() => this._vault.saveRecord(this._storageKey, snapshot, null));
       return true;
     } catch (e) {
       // Se o localStorage estourou a cota de 5MB, ainda persiste no IndexedDB!
       if (this._vault && this._vault.isSupported()) {
-        this._vault.saveRecord(this._storageKey, state, this._passphrase).catch(() => {});
+        const pass = this._passphrase;
+        this._enqueueVaultWrite(() => this._vault.saveRecord(this._storageKey, snapshot, pass));
         return true;
       }
       console.error('[LocalStorageFitnessAdapter] Falha ao persistir estado:', e);

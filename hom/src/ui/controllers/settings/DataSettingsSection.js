@@ -49,7 +49,7 @@ export class DataSettingsSection {
       <!-- SEÇÃO 5: SOBRE E VERSÃO -->
       <div class="sec-h"><b>Sobre o Aplicativo</b></div>
       <div class="glass list" style="margin-bottom:14px">
-        <div class="it"><div class="t"><b>Fit Força</b><small>Versão 1.9.2 · Musculação Inteligente &amp; Sobrecarga Progressiva</small></div></div>
+        <div class="it"><div class="t"><b>Fit Força</b><small>Versão 1.10.1 · Musculação Inteligente &amp; Sobrecarga Progressiva</small></div></div>
         <button type="button" class="row" id="btnPrivacyPolicyForce"><div class="t"><b>Política de Privacidade (LGPD)</b><small>Zero-Knowledge, Local-First e sem rastreadores</small></div>${Icons.get('chevron-right', 20, 'go')}</button>
         <div class="it"><div class="t"><b>Catálogo Anatômico</b><small>41 músculos mapeados com estimativa de recuperação neuromuscular</small></div></div>
       </div>
@@ -192,9 +192,13 @@ export class DataSettingsSection {
         if (btnCancel) btnCancel.onclick = () => sheet.close();
         const btnConfirm = document.querySelector('#btnConfirmResetForce');
         if (btnConfirm) {
-          btnConfirm.onclick = () => {
-            localStorage.removeItem('fit-forca-v1');
-            localStorage.removeItem('fit-forca-v1.vault-meta');
+          btnConfirm.onclick = async () => {
+            if (typeof storage.wipeAllData === 'function') {
+              await storage.wipeAllData();
+            } else {
+              localStorage.removeItem('fit-forca-v1');
+              localStorage.removeItem('fit-forca-v1.vault-meta');
+            }
             window.location.reload();
           };
         }
@@ -213,6 +217,6 @@ export class DataSettingsSection {
     const btnAvaliar = container.querySelector('#btnAvaliarAppForce');
     if (btnAvaliar) btnAvaliar.onclick = () => openDoacao('avaliar', 'Módulo de avaliação indisponível.');
     const btnSugerir = container.querySelector('#btnSugerirForce');
-    if (btnSugerir) btnSugerir.onclick = () => openDoacao('feedback', 'Módulo de feedback indisponível.');
+    if (btnSugerir) btnSugerir.onclick = () => openDoacao('sugerir', 'Módulo de feedback indisponível.');
   }
 }

@@ -8,9 +8,10 @@ export class BottomSheet {
     this._body = sheetElement ? sheetElement.querySelector('#shBody, #shB') : null;
     this._isOpen = false;
     this._onCloseCallback = null;
+    this._dismissible = true;
 
     if (this._scrim) {
-      this._scrim.addEventListener('click', () => this.close());
+      this._scrim.addEventListener('click', () => { if (this._dismissible) this.close(); });
     }
   }
 
@@ -22,10 +23,19 @@ export class BottomSheet {
     return this._isOpen;
   }
 
-  open(contentHtml, onClose = null) {
+  open(contentHtml, onCloseOrOpts = null) {
     if (!this._sheet || !this._scrim) return;
 
-    this._onCloseCallback = onClose;
+    if (typeof onCloseOrOpts === 'function') {
+      this._onCloseCallback = onCloseOrOpts;
+      this._dismissible = true;
+    } else if (onCloseOrOpts && typeof onCloseOrOpts === 'object') {
+      this._onCloseCallback = typeof onCloseOrOpts.onClose === 'function' ? onCloseOrOpts.onClose : null;
+      this._dismissible = onCloseOrOpts.dismissible !== false;
+    } else {
+      this._onCloseCallback = null;
+      this._dismissible = true;
+    }
     if (this._body) {
       this._body.innerHTML = contentHtml;
     }
@@ -42,11 +52,13 @@ export class BottomSheet {
     this._scrim.classList.remove('on');
     this._sheet.classList.remove('on');
     this._isOpen = false;
+    this._dismissible = true;
     document.body.style.overflow = '';
 
     if (this._onCloseCallback) {
-      this._onCloseCallback();
+      const cb = this._onCloseCallback;
       this._onCloseCallback = null;
+      cb();
     }
   }
 }

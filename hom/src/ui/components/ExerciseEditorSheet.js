@@ -26,19 +26,20 @@ export class ExerciseEditorSheet {
 
     const currentName = existing ? existing.name : presetName;
     const currentMuscleId = existing ? existing.primaryMuscleId || '' : 'peitoral-maior';
-    const currentGroup = existing ? existing.group : (MUSCLE_BY_ID[currentMuscleId] || {}).r || 'Peitoral, Ombros e Pescoço';
+    const currentGroup = existing ? existing.group : (MUSCLE_BY_ID[currentMuscleId] || {}).g || 'Peito';
     const currentSec = new Set(existing ? existing.secondaryMuscleIds || [] : []);
     const currentSr = existing ? existing.defaultSeriesRaw || '3 × 10' : '3 × 10';
     const currentTip = existing ? existing.tip || '' : '';
 
-    // Agrupa os 41 músculos por categoria para facilitar a escolha
+    // Agrupa os 41 músculos por categoria anatômica (m.c) para facilitar a escolha
     const groupedMuscles = MUSCLE_CATEGORIES.slice(1).map(([catKey, catLabel]) => ({
       catKey,
       catLabel,
-      items: MUSCLE_CATALOG.filter(m => m.r === catKey).sort((a, b) => a.n.localeCompare(b.n, 'pt'))
+      items: MUSCLE_CATALOG.filter(m => m.c === catKey).sort((a, b) => a.n.localeCompare(b.n, 'pt'))
     }));
 
-    const groupOptions = [...MUSCLE_CATEGORIES.slice(1).map(([k]) => k), ...EXTRA_GROUPS];
+    const canonicalGroups = [...new Set(MUSCLE_CATALOG.map(m => m.g).filter(Boolean))];
+    const groupOptions = [...new Set([...canonicalGroups, ...EXTRA_GROUPS, currentGroup].filter(Boolean))];
 
     this._sheet.open(`
       <h3 id="shT" style="margin-top:0">${isNew ? 'Cadastrar exercício' : 'Editar exercício'}</h3>
@@ -134,7 +135,7 @@ export class ExerciseEditorSheet {
     if (selMuscle && selGroup) {
       selMuscle.onchange = () => {
         const m = MUSCLE_BY_ID[selMuscle.value];
-        selGroup.value = m ? m.r : 'Cardio / aquecimento';
+        selGroup.value = m ? (m.g || 'Outro') : 'Cardio / aquecimento';
       };
     }
 

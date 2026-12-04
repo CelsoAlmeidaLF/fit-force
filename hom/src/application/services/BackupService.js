@@ -53,7 +53,8 @@ export class BackupService {
   parse(text) {
     let o;
     try {
-      o = JSON.parse(text);
+      const dangerous = new Set(['__proto__', 'constructor', 'prototype']);
+      o = JSON.parse(text, (k, v) => (dangerous.has(k) ? undefined : v));
     } catch (e) {
       return { error: 'Arquivo de backup inválido (não é um JSON legível).' };
     }

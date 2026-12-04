@@ -159,7 +159,7 @@ export class Program {
       </div>
       <div id="vaultUnlockErrForce" style="color:var(--bad);font-size:12px;min-height:18px;margin-bottom:8px"></div>
       <button type="button" class="btn pri block" id="btnDoVaultUnlockForce">Desbloquear</button>
-    `);
+    `, { dismissible: false });
     const inp = document.querySelector('#inpVaultUnlockForce');
     const tog = document.querySelector('#btnToggleVaultUnlockForce');
     const err = document.querySelector('#vaultUnlockErrForce');
@@ -175,7 +175,9 @@ export class Program {
     if (btn && inp) {
       btn.onclick = async () => {
         try {
-          await this.storageAdapter.unlockVault(inp.value);
+          const unlockedState = await this.storageAdapter.unlockVault(inp.value);
+          if (unlockedState && this.themeManager) this.themeManager.apply(unlockedState.mode || 'auto');
+          if (unlockedState && this.timerService && unlockedState.rest) this.timerService._defaultSeconds = Number(unlockedState.rest) || 90;
           this.bottomSheet.close();
           this.appController.init();
         } catch (e) {

@@ -4,6 +4,7 @@ import { BiometricsAdapter } from '../../infrastructure/security/BiometricsAdapt
 import { SecurityRecoveryService } from '../../infrastructure/security/SecurityRecoveryService.js';
 import { PinLockPolicy } from '../../domain/models/PinLockPolicy.js';
 import { PinGuardService } from '../../application/services/PinGuardService.js';
+import { escapeHtml } from '../../domain/utils/HtmlSanitizer.js';
 
 // Ao voltar de segundo plano depois deste tempo, o PIN é pedido de novo.
 const RELOCK_AFTER_MS = 120000;
@@ -222,9 +223,9 @@ export class AppController {
         <h3 class="pp-t">Guarde suas 12 palavras</h3>
         <p class="pp-s">Elas são a única forma de recuperar o acesso se você esquecer o PIN. Anote em papel, na ordem, e guarde em lugar seguro. Não tire print nem envie por mensagem.</p>
         <div id="seedWordsGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin:14px 0 10px;text-align:left">
-          ${words.map((w, i) => `<div style="font-size:13px;font-family:monospace;padding:4px 6px;background:var(--glass-strong);border-radius:6px"><span style="color:var(--soft);font-size:11px">${i + 1}.</span> <b>${w}</b></div>`).join('')}
+          ${words.map((w, i) => `<div style="font-size:13px;font-family:monospace;padding:4px 6px;background:var(--glass-strong);border-radius:6px"><span style="color:var(--soft);font-size:11px">${i + 1}.</span> <b>${escapeHtml(w)}</b></div>`).join('')}
         </div>
-        <div style="font-size:12px;color:var(--soft);margin-bottom:14px;word-break:break-all">Código de verificação: <b style="font-family:monospace">${st.seedHash || ''}</b></div>
+        <div style="font-size:12px;color:var(--soft);margin-bottom:14px;word-break:break-all">Código de verificação: <b style="font-family:monospace">${escapeHtml(st.seedHash || '')}</b></div>
         <button type="button" class="btn pri" id="btnWordsSaved">Guardei as palavras</button>
       </div>`;
     box.querySelector('#btnWordsSaved').onclick = () => {
