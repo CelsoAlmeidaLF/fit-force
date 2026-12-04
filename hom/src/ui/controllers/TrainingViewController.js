@@ -90,13 +90,7 @@ export class TrainingViewController {
     const navSubtabs = document.querySelectorAll('.tabs[data-for="trv"] button[data-v]');
     navSubtabs.forEach(btn => {
       btn.addEventListener('click', () => {
-        this._activeSubtab = btn.dataset.v;
-        navSubtabs.forEach(b => {
-          const isMatch = b === btn;
-          b.setAttribute('aria-pressed', isMatch);
-          b.classList.toggle('on', isMatch);
-        });
-        this.render();
+        this._switchSubtab(btn.dataset.v);
       });
     });
 
@@ -196,22 +190,39 @@ export class TrainingViewController {
     }
   }
 
+  _persistUiPatch(patch) {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      const cur = JSON.parse(sessionStorage.getItem('fit_forca_ui_v1') || '{}');
+      sessionStorage.setItem('fit_forca_ui_v1', JSON.stringify({ ...cur, ...patch }));
+    } catch (_) {}
+  }
+
   _switchSubtab(tab) {
     this._activeSubtab = tab;
-    document.querySelectorAll('.tabs[data-for="trv"] button[data-v]').forEach(b => {
-      const isMatch = b.dataset.v === tab;
-      b.setAttribute('aria-pressed', String(isMatch));
-      b.classList.toggle('on', isMatch);
-    });
+    this._persistUiPatch({ trainSub: tab, fullHash: `treino/${tab}` });
+    try {
+      if (typeof history !== 'undefined' && history.replaceState && (window.location.hash || '').startsWith('#treino')) {
+        history.replaceState(null, '', `#treino/${tab}`);
+      }
+    } catch (_) {}
     this.render();
   }
 
   render() {
+    document.querySelectorAll('.tabs[data-for="trv"] button[data-v]').forEach(b => {
+      const isMatch = b.dataset.v === this._activeSubtab;
+      b.setAttribute('aria-pressed', String(isMatch));
+      b.classList.toggle('on', isMatch);
+    });
+
     const subtabs = ['hoje', 'fichas', 'hist', 'ex'];
     subtabs.forEach(tab => {
       const el = document.querySelector(`#tv-${tab}`);
       if (el) {
-        el.style.display = tab === this._activeSubtab ? 'block' : 'none';
+        const active = tab === this._activeSubtab;
+        el.hidden = !active;
+        el.style.display = active ? 'block' : 'none';
       }
     });
 
@@ -622,6 +633,7 @@ export class TrainingViewController {
       if (inp) {
         inp.addEventListener('input', () => {
           this._exQuery = inp.value;
+          this._persistUiPatch({ exQuery: this._exQuery });
           this._paintExercisesList();
         });
       }
@@ -631,6 +643,7 @@ export class TrainingViewController {
           const btn = e.target.closest('button[data-ecat]');
           if (!btn) return;
           this._exCat = btn.dataset.ecat;
+          this._persistUiPatch({ exCat: this._exCat });
           catTabs.querySelectorAll('button[data-ecat]').forEach(b => {
             const on = b === btn;
             b.setAttribute('aria-pressed', String(on));
