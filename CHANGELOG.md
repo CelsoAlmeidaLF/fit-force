@@ -1,5 +1,9 @@
 # Changelog — Fit Força
 
+## [1.10.3] - 2026-12-04
+### Corrigido (`fix`)
+- **Persistência de tela, sub-abas, filtros e rolagem no reload (`F5`):** URLs com sub-rota (`#treino/hoje`, `#treino/fichas`, `#treino/hist`, `#treino/ex`) + `sessionStorage` (`fit_forca_ui_v1`) preservam a sub-aba ativa de Treino, filtros/busca de Músculos e Exercícios, posição de rolagem (`scrollY`) e sessão desbloqueada na mesma aba dentro da janela de atividade (`RELOCK_AFTER_MS`).
+
 ## [1.10.2] - 2026-12-04
 ### Corrigido (`fix`)
 - **Responsividade multi-tela (`styles.css` + `stk-fit-core` `tokens-base.css` v1.0.2):** adicionados breakpoints canônicos de Tablet (`>= 600px`, container `760px`, grade `3` colunas), Notebook (`>= 1024px`, container `1040px`, grade `4` colunas) e Monitor Grande (`>= 1200px`, container `1200px`, grade `5` colunas, `.sheet` flutuante arredondada), eliminando a trava mobile-only de `480px`.

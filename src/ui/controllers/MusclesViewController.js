@@ -21,9 +21,25 @@ export class MusclesViewController {
     this._region = '';
   }
 
+  _persistUi() {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      const cur = JSON.parse(sessionStorage.getItem('fit_forca_ui_v1') || '{}');
+      sessionStorage.setItem('fit_forca_ui_v1', JSON.stringify({
+        ...cur,
+        musCat: this._category,
+        musReg: this._region,
+        musQuery: this._query
+      }));
+    } catch (_) {}
+  }
+
   init() {
-    document.querySelector('#mq').addEventListener('input', e => {
+    const mqEl = document.querySelector('#mq');
+    if (mqEl && this._query) mqEl.value = this._query;
+    mqEl.addEventListener('input', e => {
       this._query = e.target.value || '';
+      this._persistUi();
       this.render();
     });
     document.querySelector('#catTabs').addEventListener('click', e => {
@@ -31,6 +47,7 @@ export class MusclesViewController {
       if (!btn) return;
       this._category = btn.dataset.v;
       this._region = '';
+      this._persistUi();
       btn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
       this.render();
     });
@@ -39,7 +56,11 @@ export class MusclesViewController {
       if (card) this._muscleSheets.openMuscle(card.dataset.mus);
     });
     document.querySelector('#regBox').addEventListener('click', e => {
-      if (e.target.closest('#regClr')) { this._region = ''; this.render(); }
+      if (e.target.closest('#regClr')) {
+        this._region = '';
+        this._persistUi();
+        this.render();
+      }
     });
   }
 
@@ -48,6 +69,7 @@ export class MusclesViewController {
     this._region = regionId;
     this._category = 'all';
     this._query = '';
+    this._persistUi();
     const q = document.querySelector('#mq');
     if (q) q.value = '';
   }

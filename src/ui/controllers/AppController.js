@@ -8,6 +8,26 @@ import { escapeHtml } from '../../domain/utils/HtmlSanitizer.js';
 
 // Ao voltar de segundo plano depois deste tempo, o PIN é pedido de novo.
 const RELOCK_AFTER_MS = 120000;
+const UI_STATE_KEY = 'fit_forca_ui_v1';
+const UNLOCK_TS_KEY = 'fit_forca_unlock_ts';
+
+function readSessionJson(key) {
+  try {
+    if (typeof sessionStorage === 'undefined') return {};
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) || {} : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function patchSessionJson(key, patch) {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    const next = { ...readSessionJson(key), ...patch };
+    sessionStorage.setItem(key, JSON.stringify(next));
+  } catch (_) {}
+}
 
 /**
  * Controller Central da Aplicação (Navegação, Ciclo de Vida, Coordenação de Views e Bloqueio por PIN)
@@ -33,10 +53,19 @@ export class AppController {
     this._toast = toast;
 
     this._storage = this._settings._storage;
-    this._currentTab = 'hoje';
+    this._currentTab = null;
+    this._hasRenderedOnce = false;
     this._unlocked = false;
     this._locked = false;
     this._hiddenAt = 0;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const ts = Number(sessionStorage.getItem(UNLOCK_TS_KEY) || 0);
+        if (ts > 0 && Date.now() - ts < RELOCK_AFTER_MS) {
+          this._unlocked = true;
+        }
+      }
+    } catch (_) {}
     // Antes de qualquer view salvar algo: sem estado persistido = primeiro acesso neste aparelho.
     this._firstRun =
       typeof this._storage.hasPersistedState === 'function' ? !this._storage.hasPersistedState() : false;
@@ -49,24 +78,53 @@ export class AppController {
       appIconEl.src = APP_ICON;
     }
 
-    // 2. Inicializar Subcontrollers
+    // 2. Restaurar estado de sessão das subviews antes de inicializar
+    const savedUi = readSessionJson(UI_STATE_KEY);
+    if (savedUi.trainSub && ['hoje', 'fichas', 'hist', 'ex'].includes(savedUi.trainSub)) {
+      this._training._activeSubtab = savedUi.trainSub;
+    }
+    if (typeof savedUi.exCat === 'string') this._training._exCat = savedUi.exCat;
+    if (typeof savedUi.exQuery === 'string') this._training._exQuery = savedUi.exQuery;
+    if (typeof savedUi.musCat === 'string') this._muscles._category = savedUi.musCat;
+    if (typeof savedUi.musReg === 'string') this._muscles._region = savedUi.musReg;
+    if (typeof savedUi.musQuery === 'string') this._muscles._query = savedUi.musQuery;
+
+    // 3. Inicializar Subcontrollers
     this._today.init();
     this._muscles.init();
     this._training.init();
     this._week.init();
     this._settings.init();
 
-    // 3. Configurar Navegação por Abas e Hash
+    // 4. Configurar Navegação por Abas, Sub-rotas e Persistência de Rolagem
     window.addEventListener('hashchange', () => this.handleHashChange());
     const navLinks = document.querySelectorAll('nav a[data-v]');
     navLinks.forEach(link => {
       link.addEventListener('click', e => {
         const view = link.dataset.v;
         if (view) {
-          window.location.hash = view;
+          e.preventDefault();
+          const targetHash = view === 'treino' && this._training._activeSubtab
+            ? `treino/${this._training._activeSubtab}`
+            : view;
+          window.location.hash = targetHash;
         }
       });
     });
+
+    const touchActivity = () => {
+      if (this._unlocked) {
+        try { sessionStorage.setItem(UNLOCK_TS_KEY, String(Date.now())); } catch (_) {}
+      }
+    };
+    ['pointerdown', 'keydown', 'touchstart'].forEach(ev => {
+      window.addEventListener(ev, touchActivity, { passive: true });
+    });
+    window.addEventListener('scroll', () => {
+      if (!this._locked && this._hasRenderedOnce) {
+        patchSessionJson(UI_STATE_KEY, { scrollY: window.scrollY || 0 });
+      }
+    }, { passive: true });
 
     // 4. O descanso aparece só no cartão "Descanso" do treino (LiveWorkoutView); sem faixa extra no topo.
 
@@ -85,6 +143,7 @@ export class AppController {
     const st = this._storage.loadState();
     if (away > RELOCK_AFTER_MS && st.pin && st.lockEnabled !== false) {
       this._unlocked = false;
+      try { sessionStorage.removeItem(UNLOCK_TS_KEY); } catch (_) {}
       try { this._sheet.close(); } catch (_) {}
       this.checkAppLock();
     }
@@ -183,6 +242,7 @@ export class AppController {
 
   _finishUnlock(msg) {
     this._unlocked = true;
+    try { sessionStorage.setItem(UNLOCK_TS_KEY, String(Date.now())); } catch (_) {}
     PinPad.clearActive();
     this._release();
     if (msg) this._toast.show(msg);
@@ -358,11 +418,36 @@ export class AppController {
   handleHashChange() {
     // Bloqueado: não renderiza nem troca de aba (mudar o #hash não contorna o PIN).
     if (this._locked) return;
-    const rawHash = (window.location.hash || '#hoje').replace('#', '').trim();
+    const savedUi = readSessionJson(UI_STATE_KEY);
+    const hasExplicitHash = Boolean(window.location.hash && window.location.hash !== '#');
+    const raw = hasExplicitHash
+      ? window.location.hash.replace(/^#\/?/, '').trim()
+      : (savedUi.fullHash || savedUi.tab || 'hoje');
+    const [rawTab, rawSub] = raw.split('/');
     const validTabs = ['hoje', 'musculos', 'treino', 'semana', 'config'];
-    const activeTab = validTabs.includes(rawHash) ? rawHash : 'hoje';
+    const activeTab = validTabs.includes(rawTab) ? rawTab : 'hoje';
 
+    if (activeTab === 'treino' && rawSub && ['hoje', 'fichas', 'hist', 'ex'].includes(rawSub)) {
+      this._training._activeSubtab = rawSub;
+    }
+
+    const prevTab = this._currentTab;
+    const switchedTab = prevTab !== null && prevTab !== activeTab;
     this._currentTab = activeTab;
+
+    const canonicalHash = activeTab === 'treino'
+      ? `treino/${this._training._activeSubtab || 'hoje'}`
+      : activeTab;
+    patchSessionJson(UI_STATE_KEY, {
+      tab: activeTab,
+      trainSub: this._training._activeSubtab || 'hoje',
+      fullHash: canonicalHash
+    });
+    try {
+      if (typeof history !== 'undefined' && history.replaceState && window.location.hash !== '#' + canonicalHash) {
+        history.replaceState(null, '', '#' + canonicalHash);
+      }
+    } catch (_) {}
 
     // Atualizar Barra Inferior
     document.querySelectorAll('nav a[data-v]').forEach(a => {
@@ -385,8 +470,6 @@ export class AppController {
       }
     });
 
-    window.scrollTo({ top: 0, behavior: 'instant' });
-
     // Chamar render da View ativa
     if (activeTab === 'hoje') {
       this._today.render();
@@ -398,6 +481,17 @@ export class AppController {
       this._week.render();
     } else if (activeTab === 'config') {
       this._settings.render();
+    }
+
+    if (!this._hasRenderedOnce) {
+      this._hasRenderedOnce = true;
+      const savedScroll = Number(savedUi.scrollY) || 0;
+      if (savedScroll > 0) {
+        requestAnimationFrame(() => window.scrollTo({ top: savedScroll, behavior: 'instant' }));
+      }
+    } else if (switchedTab) {
+      patchSessionJson(UI_STATE_KEY, { scrollY: 0 });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
   }
 }
