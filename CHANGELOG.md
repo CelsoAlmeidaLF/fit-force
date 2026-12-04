@@ -1,5 +1,18 @@
 # Changelog — Fit Força
 
+## [1.10.1] - 2026-12-04
+### Segurança & Hardening
+- **Bypass de recuperação de PIN corrigido (`SecurityRecoveryService`):** rejeita frases BIP39 arbitrárias sem correspondência criptográfica com `seedHash`.
+- **Content-Security-Policy (CSP):** adicionada diretiva restritiva em `index.html`.
+- **XSS, Prototype Pollution & CSV Injection:** escape em `_renderWords` (`AppController`), `FormatUtils.escapeHtml`, `FinancIcons.svg`, `HtmlSanitizer.safeUrl`, filtro de chaves de protótipo em `BackupService` e `HistoricalRecordsModel`, neutralização de fórmulas (`=`, `+`, `-`, `@`) em `CsvExporterAdapter`, e correção da regex invertida em `stk-pkt-pii-sanitizer.js`.
+- **Núcleo `stk-fit-core` v1.0.1:** sincronização `sync-core.mjs` corrigida para `stk-wb-fit-force`/`stk-wb-fit-smart`, `bytesToBase64` em chunks, checksum obrigatório em `CrossAppSyncEnvelope`, limites PBKDF2 em `VaultCipher`, `PinGuardService` serializado, `MuscleRecoveryModel` corrigido.
+
+### Corrigido
+- **CRUD de Exercícios & Filtros por Categoria (`ExerciseEditorSheet`, `TrainingViewController`, `ExerciseService`):** corrigido filtro de categoria (`m.c` em vez de `m.r`) e grupos canônicos (`m.g`), restaurando os 41 músculos nos seletores e todos os filtros de categoria em `Treino › Exercícios`.
+- **Apagar todos os dados (LGPD):** `wipeAllData()` limpa simultaneamente `localStorage` e `IndexedDbVaultStore`.
+- **Cofre & Persistência (`LocalStorageFitnessAdapter`, `BottomSheet`, `Program`):** fila serializada no IndexedDB, bloqueio de sobrescrita quando cofre está travado, `dismissible: false` no modal de desbloqueio e reaplicação de tema/descanso pós-desbloqueio.
+- **Regras de Negócio:** propagação de renomeação de exercício para `log`, `hc` e `ult`; correção de timezone local na exportação cross-app; clamp de carga/reps/peso/descanso; barra `0 kg` em `PlateCalculatorModel`; inclusão de músculos secundários em `WeeklySummaryModel.neglectedByCategory`; correção da aba `'sugerir'` no botão Feedback; e `sw.js` validando `res.ok`.
+
 ## [1.9.2] - 2026-12-03
 ### Corrigido
 - **Padronização de campos e ações nos modais de edição (`styles.css`, `ExerciseEditorSheet`, `FichaEditorSheet`):** `text-overflow: ellipsis` em todos os `<select>`, foco canônico em `<textarea>` e alinhamento de altura (50px) entre botões primários e de exclusão.

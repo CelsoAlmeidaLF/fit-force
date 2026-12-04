@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LocalStorageFitnessAdapter } from '../src/infrastructure/storage/LocalStorageFitnessAdapter.js';
 import { IndexedDbVaultStore } from '../src/infrastructure/storage/IndexedDbVaultStore.js';
+import { CrossAppSyncEnvelope } from '../src/infrastructure/storage/CrossAppSyncEnvelope.js';
 
 test('Fit Força Storage: cofre AES-256-GCM em repouso e hidratação IndexedDB', async () => {
   const vault = new IndexedDbVaultStore();
@@ -40,15 +41,25 @@ test('Fit Força CrossAppSyncEnvelope: exporta treinos e importa peso do Fit Sma
   assert.equal(env.encrypted, true);
   assert.equal(env.source, 'fit-force');
 
-  // Simula envelope vindo do Fit Smart com peso atualizado
-  const fromSmart = {
-    schema: 'stk-fitness-sync-v1',
+  // Simula envelope vindo do Fit Smart com peso atualizado (com checksum SHA-256 obrigatório)
+  const fromSmart = await CrossAppSyncEnvelope.create({
     source: 'fit-smart',
-    exportedAt: new Date().toISOString(),
-    encrypted: false,
-    payload: { weightKg: 76.2, workouts: [] }
-  };
+    weightKg: 76.2,
+    workouts: []
+  });
   const imported = await adapter.importCrossAppEnvelope(fromSmart);
   assert.equal(imported.updatedWeight, true);
   assert.equal(adapter.loadState().peso, 76.2);
+
+  // Envelope sem checksum deve ser rejeitado (blindagem contra adulteração)
+  await assert.rejects(
+    () => adapter.importCrossAppEnvelope({
+      schema: 'stk-fitness-sync-v1',
+      source: 'fit-smart',
+      exportedAt: new Date().toISOString(),
+      encrypted: false,
+      payload: { weightKg: 70, workouts: [] }
+    }),
+    /checksum/i
+  );
 });

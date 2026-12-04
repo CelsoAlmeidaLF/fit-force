@@ -97,8 +97,14 @@ export class TrainingSettingsSection {
         const selMet = container.querySelector('#selSetMet');
         const selInc = container.querySelector('#selProgInc');
 
-        if (inpWeight) state.peso = Number(inpWeight.value) || 80;
-        if (inpRest) state.rest = Number(inpRest.value) || 90;
+        if (inpWeight) {
+          const w = Number(inpWeight.value);
+          state.peso = Number.isFinite(w) && w >= 30 && w <= 350 ? w : 80;
+        }
+        if (inpRest) {
+          const r = Math.round(Number(inpRest.value));
+          state.rest = Number.isFinite(r) && r >= 15 && r <= 600 ? r : 90;
+        }
         if (selMet) state.met = Number(selMet.value) || 3.5;
         state.prog = {
           on: chkProg ? chkProg.checked : true,

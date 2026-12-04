@@ -695,7 +695,7 @@ export class TrainingViewController {
     if (this._exCat !== 'all') {
       filtered = filtered.filter(e => {
         const m = e.primaryMuscleId && MUSCLE_BY_ID[e.primaryMuscleId];
-        const cat = (m && m.r) || e.group || 'Cardio / aquecimento';
+        const cat = (m && m.c) || e.group || 'Cardio / aquecimento';
         if (this._exCat === 'Cardio / aquecimento') {
           return !MUSCLE_CATEGORIES.slice(1).some(([k]) => k === cat);
         }

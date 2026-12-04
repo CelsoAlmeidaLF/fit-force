@@ -29,7 +29,7 @@ export class WorkoutLogModel {
       m: x.m || null,
       sec: x.sec || [],
       sets: (x.sets || []).map(s => {
-        const o = { kg: num(s.kg), reps: num(s.reps) };
+        const o = { kg: Math.max(0, num(s.kg)), reps: Math.max(0, num(s.reps)) };
         if (String(s.rir ?? '').trim() !== '') o.rir = Math.max(0, Math.min(10, parseInt(s.rir, 10) || 0));
         return o;
       }).filter(s => s.reps > 0 || s.kg > 0)

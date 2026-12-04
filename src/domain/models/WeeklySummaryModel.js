@@ -60,7 +60,10 @@ export class WeeklySummaryModel {
   /** Músculos sem estímulo há 14 dias, agrupados por categoria */
   static neglectedByCategory(log, muscles, categories, now = Date.now()) {
     const last = {};
-    log.forEach(w => (w.ex || []).forEach(e => { if (e.m) last[e.m] = Math.max(last[e.m] || 0, w.t); }));
+    log.forEach(w => (w.ex || []).forEach(e => {
+      if (e.m) last[e.m] = Math.max(last[e.m] || 0, w.t);
+      (e.sec || []).forEach(s => { if (s) last[s] = Math.max(last[s] || 0, w.t); });
+    }));
     const E = muscles.filter(m => !last[m.id] || last[m.id] < now - 14 * DAY);
     return categories.map(([id, label]) => ({ label, list: E.filter(m => m.c === id) })).filter(x => x.list.length);
   }

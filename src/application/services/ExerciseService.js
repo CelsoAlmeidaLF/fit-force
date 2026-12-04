@@ -77,7 +77,7 @@ export class ExerciseService {
 
     const m = data.m || null;
     const muscle = m ? MUSCLE_BY_ID[m] : null;
-    const g = String(data.g || (muscle ? muscle.r : 'Cardio / aquecimento')).trim() || 'Cardio / aquecimento';
+    const g = String(data.g || (muscle ? (muscle.g || muscle.r) : 'Cardio / aquecimento')).trim() || 'Cardio / aquecimento';
     const sec = Array.isArray(data.sec)
       ? [...new Set(data.sec.filter(s => s && s !== m && !!MUSCLE_BY_ID[s]))]
       : [];
@@ -125,6 +125,23 @@ export class ExerciseService {
     if (state.noteEx && oldName in state.noteEx) {
       state.noteEx[newName] = state.noteEx[oldName];
       delete state.noteEx[oldName];
+      changed = true;
+    }
+    if (Array.isArray(state.log)) {
+      state.log.forEach(w => {
+        (w.ex || []).forEach(e => {
+          if (e && e.n === oldName) { e.n = newName; changed = true; }
+        });
+      });
+    }
+    if (state.hc && oldName in state.hc) {
+      state.hc[newName] = [...(state.hc[newName] || []), ...(Array.isArray(state.hc[oldName]) ? state.hc[oldName] : [])];
+      delete state.hc[oldName];
+      changed = true;
+    }
+    if (state.ult && oldName in state.ult) {
+      state.ult[newName] = state.ult[oldName];
+      delete state.ult[oldName];
       changed = true;
     }
     if (changed) this._storage.saveState(state);
