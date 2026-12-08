@@ -44,6 +44,16 @@ export class RestTimerService {
     this._core.addTime(seconds);
   }
 
+  /** Pula o descanso restante imediatamente (sem disparar alerta de conclusão). */
+  skip() {
+    this._core.stop();
+  }
+
+  /** Testa ou dispara o alerta sonoro + vibração (Web Audio API + navigator.vibrate). */
+  playAlert() {
+    WebAudioTimerAdapter.playRestCompletedAlert();
+  }
+
   reconcile() {
     return this._core.reconcile();
   }

@@ -4,6 +4,7 @@ import { Icons } from '../components/Icons.js';
 import { MUSCLE_CATALOG, MUSCLE_BY_ID } from '../../domain/catalogs/MuscleCatalog.js';
 import { MuscleRecoveryModel } from '../../domain/models/MuscleRecoveryModel.js';
 import { BodyReadinessModel } from '../../domain/models/BodyReadinessModel.js';
+import { WeeklySummaryModel } from '../../domain/models/WeeklySummaryModel.js';
 import { WorkoutSuggestionModel } from '../../domain/models/WorkoutSuggestionModel.js';
 import { SampleDataPolicy } from '../../domain/models/SampleDataPolicy.js';
 import { HistoricalRecordsModel } from '../../domain/models/HistoricalRecordsModel.js';
@@ -26,6 +27,7 @@ export class TodayViewController {
     this._muscleSheets = muscleSheets;
     this._fichas = fichaService;
     this._view = 'front';
+    this._mapMode = 'readiness';
     this._split = 'push';
     /** Definido pelo Program: abre a aba Músculos filtrada pela região tocada */
     this.onRegionSelect = () => {};
@@ -54,6 +56,7 @@ export class TodayViewController {
     if (segBtn) {
       const id = segBtn.parentElement.dataset.for;
       if (id === 'vHoje') this._view = segBtn.dataset.v;
+      else if (id === 'mapMode') this._mapMode = segBtn.dataset.v;
       else if (id === 'sugG') this._split = segBtn.dataset.v;
       else return;
       this.render();
@@ -136,13 +139,39 @@ export class TodayViewController {
     const map = this._statusMap();
     const counts = BodyReadinessModel.counts(MUSCLE_CATALOG, map);
     const regions = BodyReadinessModel.regionStatus(MUSCLE_CATALOG, map);
+    const isVolume = this._mapMode === 'volume';
 
-    document.querySelector('#rk').innerHTML = [['ok', 'Prontos'], ['warn', 'Quase prontos'], ['bad', 'Recuperando'], ['new', 'Sem registro']]
-      .map(([k, l]) => `<div>${MuscleFigureRenderer.statusBadge(k)}<b class="num">${counts[k]}</b><small>${l}</small></div>`).join('');
+    const modeSegEl = document.querySelector('#mapModeSeg');
+    if (modeSegEl) {
+      modeSegEl.innerHTML = seg('mapMode', [['readiness', 'Prontidão'], ['volume', 'Volume 7d (10–20 sér.)']], this._mapMode, 'segc');
+    }
+
+    if (isVolume) {
+      const mVol = WeeklySummaryModel.setsByMuscle(state.log || [], MUSCLE_CATALOG);
+      const rVol = WeeklySummaryModel.setsByRegion(MUSCLE_CATALOG, mVol);
+      const vc = WeeklySummaryModel.volumeCounts(MUSCLE_CATALOG, mVol);
+      document.querySelector('#rk').innerHTML = [
+        ['ok', vc.ideal, 'Ideal (10–20)'],
+        ['warn', vc.low, 'Abaixo (<10)'],
+        ['bad', vc.high, 'Alto (>20)'],
+        ['new', vc.none, 'Sem estímulo']
+      ].map(([k, n, l]) => `<div>${MuscleFigureRenderer.statusBadge(k)}<b class="num">${n}</b><small>${l}</small></div>`).join('');
+      document.querySelector('#bodyHoje').innerHTML = BodyMapRenderer.renderVolume(this._view, rVol);
+    } else {
+      document.querySelector('#rk').innerHTML = [['ok', 'Prontos'], ['warn', 'Quase prontos'], ['bad', 'Recuperando'], ['new', 'Sem registro']]
+        .map(([k, l]) => `<div>${MuscleFigureRenderer.statusBadge(k)}<b class="num">${counts[k]}</b><small>${l}</small></div>`).join('');
+      document.querySelector('#bodyHoje').innerHTML = BodyMapRenderer.render(this._view, regions);
+    }
+
+    const noteEl = document.querySelector('#readyNote');
+    if (noteEl) {
+      noteEl.textContent = isVolume
+        ? 'Volume semanal (7 dias): séries válidas por músculo (exclui aquecimento W; secundários contam 0,5). Meta de hipertrofia: 10 a 20 séries/semana. Toque numa região para detalhar.'
+        : 'Selos: visto = pronto · ampulheta = quase pronto · lua = recuperando. A recuperação cresce com o número de séries; músculos secundários contam pela metade. Toque numa região para ver os músculos.';
+    }
 
     this._renderSample(state);
     this._renderMyFichas();
-    document.querySelector('#bodyHoje').innerHTML = BodyMapRenderer.render(this._view, regions);
     document.querySelector('#vHojeSeg').innerHTML = seg('vHoje', [['front', 'Frente'], ['back', 'Costas']], this._view, 'segc');
     document.querySelector('#sugTabs').innerHTML = seg('sugG', [['push', 'Empurrar'], ['pull', 'Puxar'], ['legs', 'Pernas'], ['core', 'Core']], this._split, 'tabs');
     this._renderSuggestions(map, state);

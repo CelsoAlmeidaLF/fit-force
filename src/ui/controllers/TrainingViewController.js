@@ -77,7 +77,7 @@ export class TrainingViewController {
       toast,
       onFinish: () => this.renderPlanView(),
       onCancel: () => { this.renderPlanView(); this._toast.show('Treino cancelado.'); },
-      onOpenPlates: () => this.openPlateCalculator()
+      onOpenPlates: opts => this.openPlateCalculator(opts)
     });
   }
 
@@ -412,52 +412,88 @@ export class TrainingViewController {
     };
   }
 
-  openPlateCalculator() {
+  openPlateCalculator(opts = {}) {
+    const parsedKg = parseFloat(String(opts.kg ?? '').replace(',', '.'));
+    const initialKg = Number.isFinite(parsedKg) && parsedKg > 0 ? parsedKg : 60;
+    let barKg = Number.isFinite(Number(opts.barKg)) ? Number(opts.barKg) : 20;
+    const subTitle = opts.exerciseName
+      ? `${escapeHtml(opts.exerciseName)} · ajuste a carga total ou o peso da barra.`
+      : 'Descubra a combinação ideal de anilhas para cada lado da barra.';
+
     const content = `
-      <h3 style="margin-top:0">Calculadora de Anilhas</h3>
-      <p style="font-size:13px;color:var(--soft)">Descubra a combinação ideal de anilhas para cada lado da barra (barra olímpica 20 kg).</p>
-      <div class="f" style="margin:16px 0">
+      <h3 id="shT" style="margin-top:0">Calculadora de Anilhas</h3>
+      <p style="font-size:13px;color:var(--soft);margin-bottom:14px">${subTitle}</p>
+      <div class="f" style="margin-bottom:12px">
+        <label>Peso da barra</label>
+        <div class="segc" id="plateBarSeg" role="group" aria-label="Peso da barra">
+          <button type="button" data-bar="20" aria-pressed="${barKg === 20}">Olímpica · 20 kg</button>
+          <button type="button" data-bar="10" aria-pressed="${barKg === 10}">Barra W · 10 kg</button>
+          <button type="button" data-bar="0" aria-pressed="${barKg === 0}">Sem barra · 0 kg</button>
+        </div>
+      </div>
+      <div class="f" style="margin:12px 0 14px">
         <label for="inpPlateTotal" style="font-weight:600">Carga total</label>
         <div class="unit-wrap">
-          <input type="number" id="inpPlateTotal" value="60" step="2.5" inputmode="decimal">
+          <input type="number" id="inpPlateTotal" value="${initialKg}" step="2.5" min="0" inputmode="decimal">
           <span class="unit">kg</span>
         </div>
       </div>
-      <div id="plateResultBox" class="glass pad" style="min-height:50px"></div>
+      <div id="plateResultBox" class="glass pad" style="min-height:76px"></div>
     `;
 
     this._sheet.open(content);
 
     const inp = document.querySelector('#inpPlateTotal');
     const resBox = document.querySelector('#plateResultBox');
+    const barSeg = document.querySelector('#plateBarSeg');
 
     const updatePlates = () => {
-      const targetKg = Number(inp ? inp.value : 60);
-      const res = PlateCalculatorModel.calculatePlates(targetKg, 20);
+      const targetKg = parseFloat(String(inp ? inp.value : initialKg).replace(',', '.')) || 0;
+      const res = PlateCalculatorModel.calculatePlates(targetKg, barKg);
 
-      if (targetKg < 20) {
-        resBox.innerHTML = '<span style="color:var(--bad)">A carga mínima é o peso da barra (20 kg).</span>';
+      if (targetKg < barKg) {
+        resBox.innerHTML = `<span style="color:var(--bad);font-size:13px">A carga mínima é o peso da barra (${barKg} kg).</span>`;
         return;
       }
 
       if (!res.plates.length) {
-        resBox.innerHTML = '<span>Somente a barra pura (20 kg), sem anilhas.</span>';
+        resBox.innerHTML = `<span style="font-size:13.5px">${barKg > 0 ? `Somente a barra pura (${barKg} kg), sem anilhas.` : 'Informe uma carga acima de 0 kg.'}</span>`;
         return;
       }
 
+      const plateDiscs = res.plates.flatMap(p => Array.from({ length: p.count }, () => p.kg));
+      const discHeight = kg => (kg >= 20 ? 44 : kg >= 15 ? 38 : kg >= 10 ? 32 : kg >= 5 ? 26 : 20);
+
       resBox.innerHTML = `
-        <div><b>Cada lado da barra:</b></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+          <b>Cada lado da barra</b>
+          <span class="num" style="font-weight:700;color:var(--accent)">${res.perSideTotalKg} kg / lado</span>
+        </div>
+        <div class="plate-bar-vis" aria-hidden="true">
+          <span class="plate-sleeve"></span>
+          ${plateDiscs.map(kg => `<span class="plate-disc p-${String(kg).replace('.', '_')}" style="height:${discHeight(kg)}px"><span>${kg}</span></span>`).join('')}
+          <span class="plate-tip"></span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
           ${res.plates.map(p => `
-            <span class="badge" style="background:var(--surface-2);border:1px solid var(--line);padding:4px 8px;border-radius:4px">
+            <span class="badge" style="padding:5px 10px;border-radius:10px">
               ${p.count}× <b>${p.kg} kg</b>
             </span>
           `).join('')}
         </div>
-        <div style="font-size:12px;color:var(--soft);margin-top:8px">Total atingido: ${res.achievedTotalKg} kg (${res.perSideTotalKg} kg por lado)</div>
+        <div style="font-size:12px;color:var(--soft);margin-top:10px">Total atingido: <b style="color:var(--ink)">${res.achievedTotalKg} kg</b> (barra ${barKg} kg + ${res.perSideTotalKg * 2} kg em anilhas)</div>
       `;
     };
 
+    if (barSeg) {
+      barSeg.addEventListener('click', e => {
+        const b = e.target.closest('button[data-bar]');
+        if (!b) return;
+        barKg = Number(b.dataset.bar);
+        barSeg.querySelectorAll('button').forEach(btn => btn.setAttribute('aria-pressed', String(btn === b)));
+        updatePlates();
+      });
+    }
     if (inp) inp.addEventListener('input', updatePlates);
     updatePlates();
   }

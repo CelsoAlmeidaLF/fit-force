@@ -3,6 +3,7 @@ import { MUSCLE_CATEGORIES } from '../../domain/catalogs/ExerciseCatalog.js';
 import { MuscleFigureRenderer } from '../components/MuscleFigureRenderer.js';
 import { MuscleRecoveryModel } from '../../domain/models/MuscleRecoveryModel.js';
 import { BodyReadinessModel } from '../../domain/models/BodyReadinessModel.js';
+import { WeeklySummaryModel } from '../../domain/models/WeeklySummaryModel.js';
 import { FormatUtils } from '../../domain/utils/FormatUtils.js';
 
 const esc = FormatUtils.escapeHtml;
@@ -90,12 +91,15 @@ export class MusclesViewController {
       const ex = this._exercises.getExercisesForMuscle(m.id).map(e => e.name).join(' ');
       return FormatUtils.normalizeText(`${m.n} ${m.r} ${ex}`).includes(q);
     });
+    const volMap = WeeklySummaryModel.setsByMuscle(state.log || [], MUSCLE_CATALOG);
     document.querySelector('#mcnt').textContent = `${list.length} músculo${list.length === 1 ? '' : 's'}`;
     document.querySelector('#mgrid').innerHTML = list.length ? list.map(m => {
       const st = MuscleRecoveryModel.getMuscleStatus(m.id, fatigue, state.stO);
+      const mv = volMap[m.id] || { sets: 0, band: 'none' };
+      const volBadge = mv.sets > 0 ? ` · ${FormatUtils.formatNumber(mv.sets, mv.sets % 1 ? 1 : 0)} sér/7d` : '';
       return `<button type="button" class="mcard" data-mus="${m.id}" aria-label="${esc(m.n)}: ${esc(st.label)}">
         <div class="mimg">${MuscleFigureRenderer.renderMuscleImage(m, { size: 'card' })}<span class="st">${MuscleFigureRenderer.statusBadge(st.key)}${esc(MuscleFigureRenderer.statusPillText(st))}</span></div>
-        <b>${esc(m.n)}</b><small>${esc(m.r)}</small></button>`;
+        <b>${esc(m.n)}</b><small>${esc(m.r)}${volBadge}</small></button>`;
     }).join('') : '<div class="glass empty" style="grid-column:1/-1">Nada encontrado.</div>';
   }
 }

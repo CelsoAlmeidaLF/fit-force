@@ -1,6 +1,7 @@
 import { MUSCLE_CATALOG, MUSCLE_BY_ID, getMuscleByName } from '../../domain/catalogs/MuscleCatalog.js';
 import { MUSCLE_CATEGORIES, MOVEMENT_PATTERNS } from '../../domain/catalogs/ExerciseCatalog.js';
 import { MuscleRecoveryModel } from '../../domain/models/MuscleRecoveryModel.js';
+import { WeeklySummaryModel } from '../../domain/models/WeeklySummaryModel.js';
 import { FormatUtils } from '../../domain/utils/FormatUtils.js';
 import { MuscleFigureRenderer } from './MuscleFigureRenderer.js';
 import { Icons } from './Icons.js';
@@ -50,6 +51,17 @@ export class MuscleSheets {
       : s.key === 'new' ? 'Registre um treino para acompanhar a recuperação.'
         : 'Treine outros grupos ou faça apenas mobilidade.';
 
+    const volMap = WeeklySummaryModel.setsByMuscle(state.log || [], MUSCLE_CATALOG);
+    const mv = volMap[id] || { sets: 0, band: 'none' };
+    const volPct = Math.min(100, (mv.sets / WeeklySummaryModel.REFERENCE_BAND.to) * 100);
+    const volCol = { ideal: 'var(--ok)', low: 'var(--warn)', high: 'var(--bad)', none: 'var(--track)' }[mv.band];
+    const volLabel = {
+      ideal: 'Na faixa ideal (10–20 séries)',
+      low: `Faltam ${nf(Math.max(0, WeeklySummaryModel.REFERENCE_BAND.from - mv.sets), 1)} séries para o mínimo ideal`,
+      high: 'Acima de 20 séries na semana — monitore fadiga',
+      none: 'Nenhuma série válida nos últimos 7 dias'
+    }[mv.band];
+
     this._sheet.open(`
       <div class="dhero">${MuscleFigureRenderer.renderMuscleImage(m, { size: 'detail' })}</div>
       <h3 id="shT" style="margin:0 0 2px;font-size:22px">${esc(m.n)}</h3><small style="color:var(--soft)">${esc(m.c)}</small>
@@ -63,6 +75,14 @@ export class MuscleSheets {
         <div style="display:flex;align-items:center;gap:8px;font-size:14px">${MuscleFigureRenderer.statusBadge(s.key)}<b style="flex:1">${s.key === 'new' ? 'Ainda sem treino registrado' : esc(s.label)}</b><span class="num" style="color:var(--soft)">${s.key === 'new' ? '' : nf(pct) + '%'}</span></div>
         <div class="recb"><i style="--v:${pct}%;background:${col}"></i></div>
         <small style="color:var(--soft)">${hint}${s.volume ? ' Último treino: ' + nf(s.volume, 1) + ' séries.' : ''}</small>
+      </div>
+      <div class="glass pad" style="margin-top:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px">
+          <b>Volume semanal (7 dias)</b>
+          <span class="num" style="font-weight:700;color:${mv.band === 'none' ? 'var(--soft)' : volCol}">${nf(mv.sets, mv.sets % 1 ? 1 : 0)} / 10–20 sér.</span>
+        </div>
+        <div class="recb vol-bar"><i style="--v:${volPct}%;background:${volCol}"></i><span class="vol-min-mark" title="Mínimo ideal: 10 séries"></span></div>
+        <small style="color:var(--soft)">${volLabel}</small>
       </div>
       <div class="glass pad form" style="margin-top:10px">
         <div class="f"><label for="stK">Alterar status</label><select id="stK"><option value="auto">Automático (pelos treinos)</option><option value="ok">Pronto para treinar</option><option value="warn">Quase pronto</option><option value="bad">Recuperando (dor ou cansaço)</option></select></div>

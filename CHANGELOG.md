@@ -1,5 +1,12 @@
 # Changelog — Fit Força
 
+## [1.12.0] - 2026-12-08
+### Adicionado (`feat`)
+- **Tipos de série no Treino ao Vivo (`LiveWorkout` + `LiveWorkoutView`):** botão tátil por linha para alternar entre **Válida (`S`)**, **Aquecimento (`W`)**, **Drop-set (`D`)** e **Falha (`F`)**. Séries de aquecimento (`W`) são excluídas automaticamente da contagem de volume válido semanal.
+- **Calculadora de Anilhas com 1 toque (`LiveWorkoutView` + `TrainingViewController`):** botão de anilha direto na célula de carga (`kg`) de cada série pré-preenchendo o peso real no bottom-sheet, com seletor de barra (`Olímpica 20 kg`, `Barra W 10 kg`, `Sem barra 0 kg`) e visualização gráfica dos discos por lado.
+- **Timer de Descanso Tátil (`LiveWorkoutView` + `RestTimerService`):** controles rápidos `-15s`, `+15s` e `Pular` no cartão fixo de descanso, com alerta sonoro via Web Audio API e feedback háptico (`navigator.vibrate`).
+- **Balanço Muscular & Volume Semanal integrado ao Mapa Anatômico (`WeeklySummaryModel` + `BodyMapRenderer.renderVolume` + `TodayViewController` + `MuscleSheets` + `MusclesViewController`):** alternador `Prontidão | Volume 7d (10–20 sér.)` no mapa corporal com selos numéricos de séries válidas por região, indicador semanal nos cards de músculo e barra de meta `10–20` séries na ficha de cada músculo.
+
 ## [1.11.2] - 2026-12-08
 ### Corrigido (`fix`)
 - **Redesign Mobile-Native de botões, controles e silhueta de smartphone (`stk-fit-core` v1.1.1):**

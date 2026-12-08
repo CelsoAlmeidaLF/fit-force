@@ -3,6 +3,15 @@ import { ProgressionModel } from '../models/ProgressionModel.js';
 export const REST_MIN_S = 15;
 export const REST_MAX_S = 600;
 
+export const SET_TYPES = ['S', 'W', 'D', 'F'];
+export const SET_TYPE_META = {
+  S: { code: 'S', label: 'Válida', working: true },
+  W: { code: 'W', label: 'Aquecimento', working: false },
+  D: { code: 'D', label: 'Drop-set', working: true },
+  F: { code: 'F', label: 'Falha', working: true }
+};
+
+const normalizeSetType = t => (SET_TYPES.includes(t) ? t : 'S');
 const toNum = v => parseFloat(String(v ?? '').replace(',', '.')) || 0;
 
 /**
@@ -39,7 +48,7 @@ export class LiveWorkout {
       let kg = '';
       if (!noKg && k !== undefined && k !== '' && Number(k) > 0) kg = +(Number(k) + up).toFixed(2);
       const reps = up ? parsed.reps : (U[j] && U[j].reps !== undefined ? U[j].reps : parsed.reps);
-      return { kg, reps, rir: '', done: false };
+      return { kg, reps, rir: '', type: 'S', done: false };
     });
     return {
       name,
@@ -87,6 +96,24 @@ export class LiveWorkout {
     return true;
   }
 
+  /** Define explicitamente o tipo da série ('S' | 'W' | 'D' | 'F'). */
+  setType(exIdx, sIdx, type) {
+    const s = this._set(exIdx, sIdx);
+    if (!s || !SET_TYPES.includes(type)) return null;
+    s.type = type;
+    return s.type;
+  }
+
+  /** Alterna ciclicamente o tipo da série: S -> W -> D -> F -> S. */
+  cycleSetType(exIdx, sIdx) {
+    const s = this._set(exIdx, sIdx);
+    if (!s) return null;
+    const cur = normalizeSetType(s.type);
+    const next = SET_TYPES[(SET_TYPES.indexOf(cur) + 1) % SET_TYPES.length];
+    s.type = next;
+    return next;
+  }
+
   /** Alterna "Feito". Devolve o novo estado da série (ou null se a série não existe). */
   toggleDone(exIdx, sIdx) {
     const s = this._set(exIdx, sIdx);
@@ -122,7 +149,7 @@ export class LiveWorkout {
     const e = this.exercises[exIdx];
     if (!e) return false;
     const l = e.sets[e.sets.length - 1] || {};
-    e.sets.push({ kg: l.kg || '', reps: l.reps || e.defaultReps || '', rir: '', done: false });
+    e.sets.push({ kg: l.kg || '', reps: l.reps || e.defaultReps || '', rir: '', type: 'S', done: false });
     return true;
   }
 
@@ -155,6 +182,8 @@ export class LiveWorkout {
       sets: e.sets.filter(s => s.done).map(s => {
         const o = { kg: Math.max(0, toNum(s.kg)), reps: Math.max(0, toNum(s.reps)) };
         if (String(s.rir ?? '').trim() !== '') o.rir = Math.max(0, Math.min(10, parseInt(s.rir, 10) || 0));
+        const st = normalizeSetType(s.type);
+        if (st !== 'S') o.type = st;
         return o;
       })
     })).filter(x => x.sets.length);
