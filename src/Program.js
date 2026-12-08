@@ -143,6 +143,7 @@ export class Program {
     } catch (err) {
       console.warn('[Program] Hidratação IndexedDB ignorada:', err);
     }
+    this.themeManager.apply();
     this.appController.init();
     this.registerServiceWorker();
   }
