@@ -1,5 +1,13 @@
 # Changelog — Fit Força
 
+## [1.13.0] - 2026-12-08
+### Adicionado (`feat`)
+- **Mídia customizada por atividade — Imagem, GIF ou Vídeo curto (`ExerciseMediaModel` + `ExerciseMediaStore` + `ExerciseEditorSheet` + `LiveWorkoutView` + `TrainingViewController`):**
+  - Permite subir imagens (`JPG/PNG/WebP` até `8 MB`), `GIF` animado ou vídeos curtos (`MP4/WebM/MOV` até `15 MB`) para qualquer exercício, salvos 100% localmente em **IndexedDB** dedicado (`fit-forca-media-v1`, sem consumir cota de `localStorage`), com bloqueio de `image/svg+xml` contra XSS.
+  - Upload, preview em loop (`autoplay loop muted playsinline`) e remoção no editor de exercício (`ExerciseEditorSheet`).
+  - Exibição automática no **Treino ao Vivo** (banner clicável + atalho `Mídia`/`Ver mídia`) e miniaturas clicáveis em **Treino › Exercícios** com player/preview ampliado no `BottomSheet`.
+  - Diretiva CSP atualizada com `media-src 'self' blob: data:` para reprodução segura de vídeos locais.
+
 ## [1.12.0] - 2026-12-08
 ### Adicionado (`feat`)
 - **Tipos de série no Treino ao Vivo (`LiveWorkout` + `LiveWorkoutView`):** botão tátil por linha para alternar entre **Válida (`S`)**, **Aquecimento (`W`)**, **Drop-set (`D`)** e **Falha (`F`)**. Séries de aquecimento (`W`) são excluídas automaticamente da contagem de volume válido semanal.

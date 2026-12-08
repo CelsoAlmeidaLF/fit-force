@@ -1,5 +1,5 @@
 /* Fit Força — service worker modular. Troque VERSAO a cada atualização do app. */
-const VERSAO = 'forca-v1.12.0-20261208';
+const VERSAO = 'forca-v1.13.0-20261208';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -42,6 +42,7 @@ const ARQUIVOS = [
   './src/domain/models/BodyReadinessModel.js',
   './src/domain/models/CalorieCalculatorModel.js',
   './src/domain/models/DesignSystemThemeCatalog.js',
+  './src/domain/models/ExerciseMediaModel.js',
   './src/domain/models/ExerciseSearchModel.js',
   './src/domain/models/HistoricalRecordsModel.js',
   './src/domain/models/MuscleRecoveryModel.js',
@@ -71,6 +72,7 @@ const ARQUIVOS = [
   './src/infrastructure/security/stk-pkt-secure-vault.js',
   './src/infrastructure/security/stk-pkt-security-certificate.js',
   './src/infrastructure/storage/CrossAppSyncEnvelope.js',
+  './src/infrastructure/storage/ExerciseMediaStore.js',
   './src/infrastructure/storage/FirebaseFitnessAdapter.js',
   './src/infrastructure/storage/IndexedDbVaultStore.js',
   './src/infrastructure/storage/LocalStorageFitnessAdapter.js',
