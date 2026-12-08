@@ -2,8 +2,11 @@ import { MUSCLE_CATALOG, MUSCLE_BY_ID, getMuscleByName } from '../../domain/cata
 import { MUSCLE_CATEGORIES, MOVEMENT_PATTERNS } from '../../domain/catalogs/ExerciseCatalog.js';
 import { MuscleRecoveryModel } from '../../domain/models/MuscleRecoveryModel.js';
 import { WeeklySummaryModel } from '../../domain/models/WeeklySummaryModel.js';
+import { ExerciseMediaModel } from '../../domain/models/ExerciseMediaModel.js';
+import { sharedExerciseMediaStore } from '../../infrastructure/storage/ExerciseMediaStore.js';
 import { FormatUtils } from '../../domain/utils/FormatUtils.js';
 import { MuscleFigureRenderer } from './MuscleFigureRenderer.js';
+import { ExerciseEditorSheet } from './ExerciseEditorSheet.js';
 import { Icons } from './Icons.js';
 
 const esc = FormatUtils.escapeHtml;
@@ -62,8 +65,21 @@ export class MuscleSheets {
       none: 'Nenhuma série válida nos últimos 7 dias'
     }[mv.band];
 
+    const customMedia = sharedExerciseMediaStore.getCached(`muscle:${id}`);
+    const heroHtml = customMedia
+      ? ExerciseEditorSheet.renderMediaElement(customMedia, 'dhero-custom')
+      : MuscleFigureRenderer.renderMuscleImage(m, { size: 'detail' });
+
     this._sheet.open(`
-      <div class="dhero">${MuscleFigureRenderer.renderMuscleImage(m, { size: 'detail' })}</div>
+      <div class="dhero">${heroHtml}</div>
+      <div class="mus-media-bar">
+        <label class="btn sec sm flex1" style="cursor:pointer;position:relative;overflow:hidden">
+          ${Icons.get('upload', 15)}
+          <span>${customMedia ? 'Trocar imagem / GIF / vídeo' : 'Subir imagem, GIF ou vídeo'}</span>
+          <input type="file" id="musMediaInp" accept="${ExerciseMediaModel.ACCEPT_ATTR}" style="position:absolute;inset:0;opacity:0;cursor:pointer">
+        </label>
+        ${customMedia ? `<button type="button" class="btn dng sm auto" id="musMediaRm" aria-label="Restaurar imagem padrão">${Icons.get('trash-2', 15)}</button>` : ''}
+      </div>
       <h3 id="shT" style="margin:0 0 2px;font-size:22px">${esc(m.n)}</h3><small style="color:var(--soft)">${esc(m.c)}</small>
       <div class="chips2">
         <span class="chip2">${Icons.get('map-pin', 15)}${esc(m.r)}</span>
@@ -104,6 +120,31 @@ export class MuscleSheets {
     `);
 
     const $ = sel => document.querySelector(sel);
+    const musMediaInp = $('#musMediaInp');
+    if (musMediaInp) {
+      musMediaInp.onchange = async () => {
+        const file = musMediaInp.files && musMediaInp.files[0];
+        if (!file) return;
+        const res = await sharedExerciseMediaStore.save(`muscle:${id}`, file);
+        if (!res.ok) {
+          this._toast.show(res.error || 'Formato inválido.');
+          musMediaInp.value = '';
+          return;
+        }
+        this._onChange();
+        this.openMuscle(id);
+        this._toast.show('Mídia do card atualizada.');
+      };
+    }
+    const musMediaRm = $('#musMediaRm');
+    if (musMediaRm) {
+      musMediaRm.onclick = async () => {
+        await sharedExerciseMediaStore.remove(`muscle:${id}`);
+        this._onChange();
+        this.openMuscle(id);
+        this._toast.show('Imagem anatômica padrão restaurada.');
+      };
+    }
     const kSel = $('#stK');
     const dSel = $('#stD');
     kSel.value = o ? o.k : 'auto';

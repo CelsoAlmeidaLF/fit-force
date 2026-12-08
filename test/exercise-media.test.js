@@ -54,3 +54,14 @@ test('Fit Força index.html permite media-src blob: na CSP para vídeos curtos l
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes("media-src 'self' blob: data:"));
 });
+
+test('ExerciseMediaStore suporta chave de card de músculo (muscle:<id>) para substituição na aba Músculos', async () => {
+  const store = new ExerciseMediaStore({ dbName: 'test-muscle-media-db' });
+  const gifBlob = new Blob(['GIF89a'], { type: 'image/gif' });
+  const saved = await store.save('muscle:peitoral-maior', gifBlob);
+  assert.equal(saved.ok, true);
+  assert.equal(saved.entry.kind, 'gif');
+  assert.equal(store.getCached('muscle:peitoral-maior').kind, 'gif');
+  await store.remove('muscle:peitoral-maior');
+  assert.equal(store.getCached('muscle:peitoral-maior'), null);
+});

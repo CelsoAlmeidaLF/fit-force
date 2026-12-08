@@ -271,10 +271,16 @@ export class TrainingViewController {
     planEl.innerHTML = plan.map((p, idx) => {
       const ex = this._exerciseService.getExerciseByName(p.n);
       const muscle = ex && MUSCLE_BY_ID[ex.primaryMuscleId];
+      const media = ex ? sharedExerciseMediaStore.getCached(ex.id) : null;
       const custom = !!((state.restEx && state.restEx[p.n]) || (state.noteEx && state.noteEx[p.n]));
       const sub = [muscle ? muscle.n : '', ex ? ex.defaultSeriesRaw : ''].filter(Boolean).join(' · ');
       return `
         <div class="exrow" data-idx="${idx}">
+          ${ex
+            ? (media
+              ? `<button type="button" class="ex-thumb" data-action="open-media" data-ex-id="${escapeHtml(ex.id)}" aria-label="Ver mídia de ${FormatUtils.escapeHtml(p.n)}">${ExerciseEditorSheet.renderMediaElement(media, 'ex-thumb-el')}</button>`
+              : `<button type="button" class="ex-thumb ex-thumb-empty" data-action="open-media" data-ex-id="${escapeHtml(ex.id)}" aria-label="Subir imagem, GIF ou vídeo para ${FormatUtils.escapeHtml(p.n)}" title="Subir imagem, GIF ou vídeo">${Icons.get('upload', 16)}</button>`)
+            : ''}
           <div class="t"${muscle ? ` data-mus="${muscle.id}" style="cursor:pointer"` : ''}>
             <b>${FormatUtils.escapeHtml(p.n)}</b>
             <small>${FormatUtils.escapeHtml(sub)}</small>
@@ -345,6 +351,8 @@ export class TrainingViewController {
       }
     } else if (action === 'open-item') {
       this.openPlanItemSheet(idx);
+    } else if (action === 'open-media' && btn.dataset.exId) {
+      this.openExerciseMedia(btn.dataset.exId);
     }
   }
 

@@ -1,5 +1,11 @@
 # Changelog — Fit Força
 
+## [1.14.0] - 2026-12-08
+### Adicionado (`feat`)
+- **Substituição da imagem nos cards de `Treino › Hoje` e da aba `Músculos` (`TrainingViewController` + `MusclesViewController` + `MuscleSheets`):**
+  - Cada exercício no plano de **Treino › Hoje** exibe agora a miniatura da mídia customizada (imagem, GIF ou vídeo curto em loop) ou botão tátil rápido para subir mídia em 1 toque.
+  - Na aba **Músculos**, cada card (`.mcard .mimg`) e o topo da ficha (`.dhero`) substituem a imagem anatômica padrão pela mídia customizada (`muscle:<id>`), com upload, troca e restauração da imagem padrão diretamente na ficha do músculo.
+
 ## [1.13.0] - 2026-12-08
 ### Adicionado (`feat`)
 - **Mídia customizada por atividade — Imagem, GIF ou Vídeo curto (`ExerciseMediaModel` + `ExerciseMediaStore` + `ExerciseEditorSheet` + `LiveWorkoutView` + `TrainingViewController`):**
