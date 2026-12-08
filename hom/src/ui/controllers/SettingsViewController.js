@@ -37,10 +37,12 @@ export class SettingsViewController {
     const state = this._storage.loadState();
     const crossWeight = this._storage.getCrossAppWeight();
     const themeMode = this._theme ? this._theme.mode : 'auto';
+    const dsTheme = this._theme ? this._theme.dsTheme : '00-original';
+    const resolvedMode = this._theme ? this._theme.resolvedMode : 'light';
     const isVaultEncrypted = typeof this._storage.isVaultEncrypted === 'function' ? this._storage.isVaultEncrypted() : false;
 
     container.innerHTML = [
-      TrainingSettingsSection.renderMarkup({ state, crossWeight, themeMode }),
+      TrainingSettingsSection.renderMarkup({ state, crossWeight, themeMode, dsTheme, resolvedMode }),
       SecuritySettingsSection.renderMarkup({ state, isVaultEncrypted }),
       DataSettingsSection.renderMarkup()
     ].join('');
@@ -48,7 +50,8 @@ export class SettingsViewController {
     TrainingSettingsSection.bindEvents(container, state, {
       storage: this._storage,
       theme: this._theme,
-      toast: this._toast
+      toast: this._toast,
+      onReload: () => this.render()
     });
     SecuritySettingsSection.bindEvents(container, state, {
       storage: this._storage,

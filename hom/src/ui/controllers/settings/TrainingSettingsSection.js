@@ -1,22 +1,28 @@
 import { escapeHtml } from '../../../domain/utils/HtmlSanitizer.js';
+import { ThemePickerRenderer } from '../../components/ThemePickerRenderer.js';
 
 /**
- * Seção de Aparência, Treino & Recuperação das Configurações (Fit Força)
+ * Seção de Aparência (Modo + 11 Temas de Design System), Treino & Recuperação (Fit Força)
  */
 export class TrainingSettingsSection {
-  static renderMarkup({ state, crossWeight, themeMode }) {
+  static renderMarkup({ state, crossWeight, themeMode, dsTheme = '00-original', resolvedMode = 'light' }) {
     const currentWeight = Number(state.peso || crossWeight || 80);
     const rest = Number(state.rest || 90);
     const met = Number(state.met || 3.5);
     const prog = state.prog || { on: true, inc: 2.5 };
 
     return `
-      <!-- SEÇÃO 0: APARÊNCIA -->
+      <!-- SEÇÃO 0: APARÊNCIA & DESIGN SYSTEM -->
       <div class="sec-h" style="margin-top:0"><b>Aparência</b></div>
-      <div class="glass pad form" style="margin-bottom:14px"><div class="f"><label>Tema</label>
-        <div class="segc" data-for="tema" role="group">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]
-          .map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === themeMode}">${l}</button>`)
-          .join('')}</div></div></div>
+      <div class="glass pad form" style="margin-bottom:14px">
+        <div class="f">
+          <label>Modo de luz</label>
+          <div class="segc" data-for="tema" role="group">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]
+            .map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === themeMode}">${l}</button>`)
+            .join('')}</div>
+        </div>
+        ${ThemePickerRenderer.renderGalleryMarkup(dsTheme, resolvedMode)}
+      </div>
 
       <!-- SEÇÃO 1: TREINO E FISIOLOGIA -->
       <div class="sec-h"><b>Treino &amp; Recuperação</b></div>
@@ -70,7 +76,7 @@ export class TrainingSettingsSection {
     `;
   }
 
-  static bindEvents(container, state, { storage, theme, toast }) {
+  static bindEvents(container, state, { storage, theme, toast, onReload }) {
     container.querySelectorAll('.segc[data-for="tema"] button[data-v]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (!theme) return;
@@ -78,7 +84,15 @@ export class TrainingSettingsSection {
         container
           .querySelectorAll('.segc[data-for="tema"] button')
           .forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        if (typeof onReload === 'function') onReload();
       });
+    });
+
+    ThemePickerRenderer.bindGalleryEvents(container, {
+      onSelect: (nextId, nextTheme) => {
+        if (theme) theme.setDesignTheme(nextId);
+        if (toast) toast.show(`Tema aplicado: ${nextTheme.name}`);
+      }
     });
 
     const chkProg = container.querySelector('#chkProgOn');

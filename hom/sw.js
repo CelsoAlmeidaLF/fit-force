@@ -1,5 +1,5 @@
 /* Fit Força — service worker modular. Troque VERSAO a cada atualização do app. */
-const VERSAO = 'homforca-v1.10.4-20261204';
+const VERSAO = 'homforca-v1.11.0-20261208';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -42,6 +42,7 @@ const ARQUIVOS = [
   './src/domain/entities/WorkoutSession.js',
   './src/domain/models/BodyReadinessModel.js',
   './src/domain/models/CalorieCalculatorModel.js',
+  './src/domain/models/DesignSystemThemeCatalog.js',
   './src/domain/models/ExerciseSearchModel.js',
   './src/domain/models/HistoricalRecordsModel.js',
   './src/domain/models/MuscleRecoveryModel.js',
@@ -86,6 +87,7 @@ const ARQUIVOS = [
   './src/ui/components/MuscleSheets.js',
   './src/ui/components/PinPad.js',
   './src/ui/components/ThemeManager.js',
+  './src/ui/components/ThemePickerRenderer.js',
   './src/ui/components/Toast.js',
   './src/ui/components/WorkoutLogSheet.js',
   './src/ui/controllers/AppController.js',
@@ -97,6 +99,7 @@ const ARQUIVOS = [
   './src/ui/controllers/settings/DataSettingsSection.js',
   './src/ui/controllers/settings/SecuritySettingsSection.js',
   './src/ui/controllers/settings/TrainingSettingsSection.js',
+  './src/ui/styles/design-system-themes.css',
   './src/ui/styles/styles.css',
   './src/ui/styles/tokens-base.css'
 ];
@@ -106,7 +109,7 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('homforca-') && k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('forca-') && k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
