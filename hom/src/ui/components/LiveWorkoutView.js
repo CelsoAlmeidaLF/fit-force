@@ -1,4 +1,5 @@
 import { FormatUtils } from '../../domain/utils/FormatUtils.js';
+import { SET_TYPE_META } from '../../domain/entities/LiveWorkout.js';
 import { Icons } from './Icons.js';
 import { sharedWakeLock } from '../../infrastructure/device/WakeLockManager.js';
 import { ResilientAudioHaptics } from '../../infrastructure/audio/ResilientTimerCore.js';
@@ -6,6 +7,11 @@ import { ResilientAudioHaptics } from '../../infrastructure/audio/ResilientTimer
 const esc = s => FormatUtils.escapeHtml(s);
 const nf = (n, d = 0) => FormatUtils.formatNumber(n, d);
 const fmtT = FormatUtils.formatTime;
+const tapHaptic = (ms = 16) => {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+  } catch (_) {}
+};
 
 /**
  * UI fina do treino em andamento: desenha o estado do LiveWorkout e repassa cada ação ao
@@ -48,11 +54,19 @@ export class LiveWorkoutView {
     const restBase = this._nextRest(live);
     planEl.innerHTML = `
       <div class="rest glass" id="rest">
-        ${Icons.get('timer', 26)}<div class="t"><small>Descanso</small><b class="num" id="rT">${fmtT(restBase)}</b></div>
-        <button type="button" class="btn pri sm" id="rGo" data-live="rest-toggle">Iniciar</button>
+        <div class="rest-top">
+          ${Icons.get('timer', 26)}
+          <div class="t"><small>Descanso</small><b class="num" id="rT">${fmtT(restBase)}</b></div>
+          <button type="button" class="btn pri sm" id="rGo" data-live="rest-toggle">Iniciar</button>
+        </div>
+        <div class="rest-bar" role="group" aria-label="Controles rápidos do descanso">
+          <button type="button" class="rest-chip" data-live="rest-sub15" aria-label="Reduzir 15 segundos">-15s</button>
+          <button type="button" class="rest-chip" data-live="rest-add15" aria-label="Adicionar 15 segundos">+15s</button>
+          <button type="button" class="rest-chip rest-skip" id="rSkip" data-live="rest-skip" aria-label="Pular descanso">Pular</button>
+        </div>
       </div>
       <p class="rest-next" id="rNext">${this._nextHint(live)}</p>
-      <p class="note" style="margin:0 2px 10px">RIR: quantas repetições ainda sobravam (0 = não dava mais nenhuma). Opcional.</p>
+      <p class="note" style="margin:0 2px 10px">Toque no <b>#</b> para alternar tipo (<b>W</b> aquecimento · <b>D</b> drop-set · <b>F</b> falha) e no ícone da barra para anilhas.</p>
       <div id="xEx">${live.exercises.map((w, i) => this._block(w, i)).join('')}</div>
     `;
     actEl.innerHTML = `
@@ -108,14 +122,26 @@ export class LiveWorkoutView {
         ${w.up ? `<div class="xup">${Icons.get('zap', 17)}<span><b>Progressão: +${nf(w.up, 1)} kg.</b> No último treino você completou todas as repetições. Se a técnica cair, volte a carga.</span></div>` : ''}
         ${w.tip ? `<div class="xdica">${Icons.get('lightbulb', 16)}<span>${esc(w.tip)}</span></div>` : ''}
         <div class="srow r5 hd"><span>#</span><span>kg</span><span>${unitLabel}</span><span>RIR</span><span></span></div>
-        ${w.sets.map((s, j) => `
-          <div class="srow r5${s.done ? ' done' : ''}">
-            <span>${j + 1}</span>
-            <input inputmode="decimal" data-live-in="kg" data-i="${i}" data-j="${j}" value="${esc(s.kg)}" ${w.noKg ? 'disabled placeholder="—"' : 'placeholder="kg"'} aria-label="Carga da série ${j + 1}">
+        ${(() => {
+          let workNum = 0;
+          return w.sets.map((s, j) => {
+            const st = SET_TYPE_META[s.type] ? s.type : 'S';
+            const meta = SET_TYPE_META[st];
+            if (meta.working) workNum++;
+            const badgeText = st === 'S' ? String(workNum) : st;
+            return `
+          <div class="srow r5${s.done ? ' done' : ''}${st === 'W' ? ' is-warmup' : ''}">
+            <button type="button" class="set-type-btn st-${st.toLowerCase()}" data-live="cycle-type" data-i="${i}" data-j="${j}" aria-label="Série ${j + 1}: ${meta.label}. Toque para alternar tipo" title="${meta.label} (toque para alternar)">${badgeText}</button>
+            <div class="kg-cell">
+              <input inputmode="decimal" data-live-in="kg" data-i="${i}" data-j="${j}" value="${esc(s.kg)}" ${w.noKg ? 'disabled placeholder="—"' : 'placeholder="kg"'} aria-label="Carga da série ${j + 1}">
+              ${!w.noKg ? `<button type="button" class="kg-plate-btn" data-live="plates-set" data-i="${i}" data-j="${j}" aria-label="Anilhas para ${esc(s.kg || '0')} kg" title="Calcular anilhas">${Icons.get('dumbbell', 14)}</button>` : ''}
+            </div>
             <input inputmode="numeric" data-live-in="reps" data-i="${i}" data-j="${j}" value="${esc(s.reps)}" aria-label="Repetições da série ${j + 1}">
             <input class="rir" inputmode="numeric" data-live-in="rir" data-i="${i}" data-j="${j}" value="${esc(s.rir)}" placeholder="–" aria-label="Repetições de reserva da série ${j + 1}">
             <button type="button" class="ck" data-live="done" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="${s.done ? 'Desmarcar' : 'Concluir'} série ${j + 1}">${Icons.check()}</button>
-          </div>`).join('')}
+          </div>`;
+          }).join('');
+        })()}
         <div style="display:flex;gap:14px;padding:8px 0 0">
           <button type="button" class="link" data-live="add-set" data-i="${i}" style="padding:0">+ Série</button>
           ${w.sets.length > 1 ? `<button type="button" class="link" data-live="rm-set" data-i="${i}" style="padding:0;color:var(--soft)">- Remover última</button>` : ''}
@@ -192,12 +218,63 @@ export class LiveWorkoutView {
         this._resetTimerText();
         break;
       }
-      case 'plates':
-        this._onOpenPlates();
+      case 'cycle-type': {
+        const nextType = live.cycleSetType(i, j);
+        if (nextType) {
+          tapHaptic(14);
+          this.render(this._planEl, this._actEl);
+          this._toast.show(`Série ${j + 1}: ${SET_TYPE_META[nextType].label}`);
+        }
         break;
+      }
+      case 'plates-set': {
+        const ex = live.exercises[i];
+        const s = ex && ex.sets[j];
+        this._onOpenPlates({ kg: s ? s.kg : '', exerciseName: ex ? ex.name : '' });
+        break;
+      }
+      case 'plates': {
+        const ex = live.exercises[i];
+        const firstKg = ex && ex.sets ? (ex.sets.find(s => Number(s.kg) > 0) || {}).kg : '';
+        this._onOpenPlates({ kg: firstKg || '', exerciseName: ex ? ex.name : '' });
+        break;
+      }
       case 'rest-toggle':
+        ResilientAudioHaptics.unlock();
+        tapHaptic(18);
         if (this._timer.isRunning) { this._timer.stop(); this._resetTimerText(); }
         else this._timer.start(this._nextRest(live));
+        break;
+      case 'rest-sub15':
+        ResilientAudioHaptics.unlock();
+        tapHaptic(14);
+        if (this._timer.isRunning) {
+          if (this._timer.secondsLeft <= 15) {
+            this._timer.stop();
+            this._resetTimerText();
+          } else {
+            this._timer.addTime(-15);
+          }
+        } else {
+          const base = Math.max(15, this._nextRest(live) - 15);
+          this._timer.start(base);
+        }
+        break;
+      case 'rest-add15':
+        ResilientAudioHaptics.unlock();
+        tapHaptic(14);
+        if (this._timer.isRunning) {
+          this._timer.addTime(15);
+        } else {
+          this._timer.start(this._nextRest(live) + 15);
+        }
+        break;
+      case 'rest-skip':
+        tapHaptic(22);
+        if (typeof this._timer.skip === 'function') this._timer.skip();
+        else this._timer.stop();
+        this._resetTimerText();
+        this._toast.show('Descanso pulado.');
         break;
       default:
         return false;

@@ -21,7 +21,7 @@ export class WeeklyVolumeModel {
       const exList = w.exercises || w.ex || [];
 
       exList.forEach(e => {
-        const setsCount = (e.sets || []).length;
+        const setsCount = (e.sets || []).filter(s => !(s && s.type === 'W')).length;
         if (!setsCount) return;
 
         const exEntity = exercisesMap[e.name || e.n];

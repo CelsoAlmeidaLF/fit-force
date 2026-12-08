@@ -7,6 +7,24 @@ const DAY = 86400000;
 export class WeeklySummaryModel {
   static REFERENCE_BAND = { from: 10, to: 20 };
 
+  /** Séries válidas de trabalho: exclui aquecimento ('W'), mantém S/D/F e legado sem type. */
+  static isWorkingSet(s) {
+    return !(s && s.type === 'W');
+  }
+
+  static countWorkingSets(sets = []) {
+    return (sets || []).filter(s => this.isWorkingSet(s)).length;
+  }
+
+  /** Classifica o volume semanal de séries válidas contra a faixa de referência (10–20). */
+  static volumeBand(setsCount, band = this.REFERENCE_BAND) {
+    const n = Number(setsCount) || 0;
+    if (n <= 0) return 'none';
+    if (n < band.from) return 'low';
+    if (n <= band.to) return 'ideal';
+    return 'high';
+  }
+
   static last7(log = [], now = Date.now()) {
     return log.filter(w => w.t >= now - 7 * DAY);
   }
@@ -39,7 +57,7 @@ export class WeeklySummaryModel {
     this.last7(log, now).forEach(w => (w.ex || []).forEach(e => {
       const m = musclesById[e.m];
       if (!m) return;
-      const n = (e.sets || []).length;
+      const n = this.countWorkingSets(e.sets);
       if (m.c in sets) sets[m.c] += n;
       if (pushGroups.includes(m.g)) push += n;
       if (pullGroups.includes(m.g)) pull += n;
@@ -55,6 +73,55 @@ export class WeeklySummaryModel {
     return push > pull
       ? 'Mais empurrar que puxar: inclua remadas, puxadas e face pull para proteger os ombros.'
       : 'Mais puxar que empurrar: inclua supinos e desenvolvimentos.';
+  }
+
+  /**
+   * Volume semanal (7 dias) de séries válidas por músculo individual.
+   * Músculo principal conta 1,0 série; secundário conta 0,5 série (mesma regra fisiológica da prontidão).
+   */
+  static setsByMuscle(log = [], muscles = [], now = Date.now(), band = this.REFERENCE_BAND) {
+    const acc = {};
+    muscles.forEach(m => { acc[m.id] = 0; });
+    this.last7(log, now).forEach(w => (w.ex || []).forEach(e => {
+      const n = this.countWorkingSets(e.sets);
+      if (!n) return;
+      if (e.m) acc[e.m] = (acc[e.m] || 0) + n;
+      (e.sec || []).forEach(secId => {
+        if (secId) acc[secId] = (acc[secId] || 0) + n * 0.5;
+      });
+    }));
+    const out = {};
+    Object.keys(acc).forEach(id => {
+      const sets = Math.round(acc[id] * 10) / 10;
+      out[id] = { sets, band: this.volumeBand(sets, band) };
+    });
+    return out;
+  }
+
+  /** Agrega o volume semanal por região do mapa anatômico (maior volume entre os músculos da região). */
+  static setsByRegion(muscles = [], muscleVolumeMap = {}, band = this.REFERENCE_BAND) {
+    const regMax = {};
+    muscles.forEach(m => {
+      const v = (muscleVolumeMap[m.id] && muscleVolumeMap[m.id].sets) || 0;
+      (m.reg || []).forEach(r => {
+        if (regMax[r] === undefined || v > regMax[r]) regMax[r] = v;
+      });
+    });
+    const out = {};
+    Object.entries(regMax).forEach(([r, sets]) => {
+      out[r] = { sets, band: this.volumeBand(sets, band) };
+    });
+    return out;
+  }
+
+  /** Totais de músculos por faixa de volume semanal (ideal, abaixo, alto, sem estímulo). */
+  static volumeCounts(muscles = [], muscleVolumeMap = {}) {
+    const c = { ideal: 0, low: 0, high: 0, none: 0 };
+    muscles.forEach(m => {
+      const b = (muscleVolumeMap[m.id] && muscleVolumeMap[m.id].band) || 'none';
+      if (b in c) c[b]++;
+    });
+    return c;
   }
 
   /** Músculos sem estímulo há 14 dias, agrupados por categoria */

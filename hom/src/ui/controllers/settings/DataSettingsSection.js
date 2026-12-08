@@ -49,7 +49,7 @@ export class DataSettingsSection {
       <!-- SEÇÃO 5: SOBRE E VERSÃO -->
       <div class="sec-h"><b>Sobre o Aplicativo</b></div>
       <div class="glass list" style="margin-bottom:14px">
-        <div class="it"><div class="t"><b>Fit Força</b><small>Versão 1.11.2 · Musculação Inteligente &amp; Sobrecarga Progressiva</small></div></div>
+        <div class="it"><div class="t"><b>Fit Força</b><small>Versão 1.12.0 · Musculação Inteligente &amp; Sobrecarga Progressiva</small></div></div>
         <button type="button" class="row" id="btnPrivacyPolicyForce"><div class="t"><b>Política de Privacidade (LGPD)</b><small>Zero-Knowledge, Local-First e sem rastreadores</small></div>${Icons.get('chevron-right', 20, 'go')}</button>
         <div class="it"><div class="t"><b>Catálogo Anatômico</b><small>41 músculos mapeados com estimativa de recuperação neuromuscular</small></div></div>
       </div>
