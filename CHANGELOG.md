@@ -1,5 +1,9 @@
 # Changelog — Fit Força
 
+## [1.11.1] - 2026-12-08
+### Corrigido (`fix`)
+- **Invalidação imediata de cache do Service Worker em `/hom/` e produção (`sw.js`):** adicionado `self.skipWaiting()` no `install` (evitando SW preso em `waiting`), limpeza explícita de caches `homforca-*` além de `forca-*` no `activate`, e leitura escopada `caches.open(VERSAO)` no `fetch` (impedindo `caches.match` global de retornar módulos JS/CSS antigos de versões anteriores).
+
 ## [1.11.0] - 2026-12-08
 ### Adicionado (`feat`)
 - **10 Temas de Design System + Seletor em Configurações (`stk-fit-core` v1.1.0):** integração completa dos 10 Design Systems baseados em benchmarks globais de Fitness/Esportes e Adobe Spectrum 2 (`01 Kinetic Endurance`, `02 Biometric Stealth`, `03 Iron Hypertrophy`, `04 Circadian Aura`, `05 Volt Studio HIIT`, `06 Macro Precision`, `07 Watts HUD Virtual`, `08 Alpine Expedition`, `09 Atelier Luxe`, `10 Spectrum Emerald`) além do `00 Aero Blue (Padrão)`.
