@@ -51,6 +51,7 @@ export class LiveWorkout {
       return { kg, reps, rir: '', type: 'S', done: false };
     });
     return {
+      exerciseId: ex ? ex.id : null,
       name,
       primaryMuscleId: ex ? ex.primaryMuscleId : null,
       secondaryMuscleIds: ex ? (ex.secondaryMuscleIds || []) : [],

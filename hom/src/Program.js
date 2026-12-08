@@ -1,4 +1,5 @@
 import { LocalStorageFitnessAdapter } from './infrastructure/storage/LocalStorageFitnessAdapter.js';
+import { sharedExerciseMediaStore } from './infrastructure/storage/ExerciseMediaStore.js';
 import { ExerciseService } from './application/services/ExerciseService.js';
 import { WorkoutService } from './application/services/WorkoutService.js';
 import { PlanService } from './application/services/PlanService.js';
@@ -143,6 +144,9 @@ export class Program {
     } catch (err) {
       console.warn('[Program] Hidratação IndexedDB ignorada:', err);
     }
+    try {
+      await sharedExerciseMediaStore.preloadAll();
+    } catch (_) {}
     this.themeManager.apply();
     this.appController.init();
     this.registerServiceWorker();

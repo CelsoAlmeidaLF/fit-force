@@ -1,5 +1,7 @@
 import { FormatUtils } from '../../domain/utils/FormatUtils.js';
 import { SET_TYPE_META } from '../../domain/entities/LiveWorkout.js';
+import { ExerciseEditorSheet } from './ExerciseEditorSheet.js';
+import { sharedExerciseMediaStore } from '../../infrastructure/storage/ExerciseMediaStore.js';
 import { Icons } from './Icons.js';
 import { sharedWakeLock } from '../../infrastructure/device/WakeLockManager.js';
 import { ResilientAudioHaptics } from '../../infrastructure/audio/ResilientTimerCore.js';
@@ -18,7 +20,7 @@ const tapHaptic = (ms = 16) => {
  * WorkoutService. Nenhuma regra de treino mora aqui.
  */
 export class LiveWorkoutView {
-  constructor({ workoutService, storage, timer, sheet, toast, onFinish, onCancel, onOpenPlates }) {
+  constructor({ workoutService, storage, timer, sheet, toast, onFinish, onCancel, onOpenPlates, onOpenMedia, mediaStore = sharedExerciseMediaStore }) {
     this._svc = workoutService;
     this._storage = storage;
     this._timer = timer;
@@ -27,6 +29,8 @@ export class LiveWorkoutView {
     this._onFinish = onFinish;
     this._onCancel = onCancel;
     this._onOpenPlates = onOpenPlates;
+    this._onOpenMedia = onOpenMedia || (() => {});
+    this._media = mediaStore;
     this._planEl = null;
     this._actEl = null;
     this._swapOpen = new Set();
@@ -98,14 +102,17 @@ export class LiveWorkoutView {
     const unitLabel = w.unit === 's' ? 'seg' : w.unit === 'min' ? 'min' : 'reps';
     const alts = this._swapOpen.has(i) ? this._svc.alternativesFor(i) : [];
     const hasDone = w.sets.some(s => s.done);
+    const media = w.exerciseId && this._media ? this._media.getCached(w.exerciseId) : null;
     return `
       <div class="xb glass" data-x="${i}">
         <div class="xh">
           <div class="t"><b>${esc(w.name)}</b><small>${esc(w.seriesRaw)}${w.name !== w.origName ? ' · trocado' : ''}</small></div>
           ${hasDone ? `<button type="button" class="link" data-live="uncheck-ex" data-i="${i}" style="padding:2px 4px;color:var(--warn)">Desmarcar</button>` : ''}
+          ${w.exerciseId ? `<button type="button" class="link" data-live="media-open" data-i="${i}" style="padding:2px 4px">${media ? 'Ver mídia' : 'Mídia'}</button>` : ''}
           <button type="button" class="link" data-live="swap" data-i="${i}" style="padding:2px 4px">Trocar</button>
           <button type="button" class="link" data-live="plates" data-i="${i}" style="padding:2px 4px">Anilhas</button>
         </div>
+        ${media ? `<button type="button" class="live-media-wrap" data-live="media-open" data-i="${i}" aria-label="Ampliar mídia de ${esc(w.name)}">${ExerciseEditorSheet.renderMediaElement(media, 'live-media-el')}</button>` : ''}
         ${this._swapOpen.has(i) ? `
         <div class="xswap"><div class="f"><label for="swS${i}">Trocar por (só neste treino)</label>
           <select id="swS${i}" data-live="swap-select" data-i="${i}"><option value="">Escolha…</option>
@@ -237,6 +244,11 @@ export class LiveWorkoutView {
         const ex = live.exercises[i];
         const firstKg = ex && ex.sets ? (ex.sets.find(s => Number(s.kg) > 0) || {}).kg : '';
         this._onOpenPlates({ kg: firstKg || '', exerciseName: ex ? ex.name : '' });
+        break;
+      }
+      case 'media-open': {
+        const ex = live.exercises[i];
+        if (ex && ex.exerciseId) this._onOpenMedia(ex.exerciseId, ex.name);
         break;
       }
       case 'rest-toggle':

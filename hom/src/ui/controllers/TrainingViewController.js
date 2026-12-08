@@ -7,6 +7,8 @@ import { WorkoutLogSheet } from '../components/WorkoutLogSheet.js';
 import { ExercisePicker } from '../components/ExercisePicker.js';
 import { ExerciseEditorSheet } from '../components/ExerciseEditorSheet.js';
 import { FichaEditorSheet } from '../components/FichaEditorSheet.js';
+import { ExerciseMediaModel } from '../../domain/models/ExerciseMediaModel.js';
+import { sharedExerciseMediaStore } from '../../infrastructure/storage/ExerciseMediaStore.js';
 import { ExerciseSearchModel } from '../../domain/models/ExerciseSearchModel.js';
 import { MUSCLE_CATEGORIES } from '../../domain/catalogs/ExerciseCatalog.js';
 import { MUSCLE_BY_ID } from '../../domain/catalogs/MuscleCatalog.js';
@@ -77,7 +79,8 @@ export class TrainingViewController {
       toast,
       onFinish: () => this.renderPlanView(),
       onCancel: () => { this.renderPlanView(); this._toast.show('Treino cancelado.'); },
-      onOpenPlates: opts => this.openPlateCalculator(opts)
+      onOpenPlates: opts => this.openPlateCalculator(opts),
+      onOpenMedia: (exId, exName) => this.openExerciseMedia(exId, exName)
     });
   }
 
@@ -412,6 +415,32 @@ export class TrainingViewController {
     };
   }
 
+  /** Exibe a mídia customizada ampliada ou abre o editor direto para subir uma nova. */
+  openExerciseMedia(exerciseId, fallbackName = '') {
+    const ex = this._exerciseService.getExerciseById(exerciseId);
+    const media = sharedExerciseMediaStore.getCached(exerciseId);
+    if (!media) {
+      this._exerciseEditor.open(exerciseId);
+      return;
+    }
+    const title = (ex && ex.name) || fallbackName || 'Atividade';
+    this._sheet.open(`
+      <h3 id="shT" style="margin-top:0">${escapeHtml(title)}</h3>
+      <p style="font-size:12.5px;color:var(--soft);margin:0 0 12px">${escapeHtml(ExerciseMediaModel.kindLabel(media.kind))} · ${escapeHtml(ExerciseMediaModel.formatSize(media.size))}</p>
+      <div class="media-modal-box">
+        ${ExerciseEditorSheet.renderMediaElement(media, 'media-modal-el')}
+      </div>
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <button type="button" class="btn sec flex1" id="btnEditExMedia">Trocar / remover mídia</button>
+        <button type="button" class="btn pri flex1" id="btnCloseExMedia">Fechar</button>
+      </div>
+    `);
+    const bEdit = document.querySelector('#btnEditExMedia');
+    if (bEdit) bEdit.onclick = () => this._exerciseEditor.open(exerciseId);
+    const bClose = document.querySelector('#btnCloseExMedia');
+    if (bClose) bClose.onclick = () => this._sheet.close();
+  }
+
   openPlateCalculator(opts = {}) {
     const parsedKg = parseFloat(String(opts.kg ?? '').replace(',', '.'));
     const initialKg = Number.isFinite(parsedKg) && parsedKg > 0 ? parsedKg : 60;
@@ -708,6 +737,11 @@ export class TrainingViewController {
             this._paintExercisesList();
             return;
           }
+          const mediaBtn = e.target.closest('[data-ex-media]');
+          if (mediaBtn) {
+            this.openExerciseMedia(mediaBtn.dataset.exMedia);
+            return;
+          }
           const editBtn = e.target.closest('[data-ex-edit]');
           if (editBtn) {
             this._exerciseEditor.open(editBtn.dataset.exEdit);
@@ -774,8 +808,10 @@ export class TrainingViewController {
           ? '<span class="tag-mini">Editado</span>'
           : '';
         const selected = inPlan.has(e.name);
+        const media = sharedExerciseMediaStore.getCached(e.id);
         return `
           <div class="exrow">
+            ${media ? `<button type="button" class="ex-thumb" data-ex-media="${escapeHtml(e.id)}" aria-label="Ver mídia de ${escapeHtml(e.name)}">${ExerciseEditorSheet.renderMediaElement(media, 'ex-thumb-el')}</button>` : ''}
             <div class="t">
               <b>${escapeHtml(e.name)} ${tag}</b>
               <small>${escapeHtml(sub)}</small>
