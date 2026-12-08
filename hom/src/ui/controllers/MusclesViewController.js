@@ -1,6 +1,8 @@
 import { MUSCLE_CATALOG } from '../../domain/catalogs/MuscleCatalog.js';
 import { MUSCLE_CATEGORIES } from '../../domain/catalogs/ExerciseCatalog.js';
 import { MuscleFigureRenderer } from '../components/MuscleFigureRenderer.js';
+import { ExerciseEditorSheet } from '../components/ExerciseEditorSheet.js';
+import { sharedExerciseMediaStore } from '../../infrastructure/storage/ExerciseMediaStore.js';
 import { MuscleRecoveryModel } from '../../domain/models/MuscleRecoveryModel.js';
 import { BodyReadinessModel } from '../../domain/models/BodyReadinessModel.js';
 import { WeeklySummaryModel } from '../../domain/models/WeeklySummaryModel.js';
@@ -97,8 +99,12 @@ export class MusclesViewController {
       const st = MuscleRecoveryModel.getMuscleStatus(m.id, fatigue, state.stO);
       const mv = volMap[m.id] || { sets: 0, band: 'none' };
       const volBadge = mv.sets > 0 ? ` · ${FormatUtils.formatNumber(mv.sets, mv.sets % 1 ? 1 : 0)} sér/7d` : '';
+      const customMedia = sharedExerciseMediaStore.getCached(`muscle:${m.id}`);
+      const figHtml = customMedia
+        ? ExerciseEditorSheet.renderMediaElement(customMedia, 'mimg-custom')
+        : MuscleFigureRenderer.renderMuscleImage(m, { size: 'card' });
       return `<button type="button" class="mcard" data-mus="${m.id}" aria-label="${esc(m.n)}: ${esc(st.label)}">
-        <div class="mimg">${MuscleFigureRenderer.renderMuscleImage(m, { size: 'card' })}<span class="st">${MuscleFigureRenderer.statusBadge(st.key)}${esc(MuscleFigureRenderer.statusPillText(st))}</span></div>
+        <div class="mimg">${figHtml}<span class="st">${MuscleFigureRenderer.statusBadge(st.key)}${esc(MuscleFigureRenderer.statusPillText(st))}</span></div>
         <b>${esc(m.n)}</b><small>${esc(m.r)}${volBadge}</small></button>`;
     }).join('') : '<div class="glass empty" style="grid-column:1/-1">Nada encontrado.</div>';
   }
