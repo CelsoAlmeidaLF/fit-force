@@ -6,13 +6,8 @@
   "scripts": {
     "test": "node --test test/",
     "sw:sync": "node tools/sync-sw.mjs",
-    "sw:check": "node tools/sync-sw.mjs --check",
-    "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "sw:check": "node tools/sync-sw.mjs --check"
   },
   "author": "Celso de Almeida Leite F",
-  "license": "GPL-3.0",
-  "devDependencies": {
-    "typescript": "^5.7.2"
-  }
+  "license": "GPL-3.0"
 }
