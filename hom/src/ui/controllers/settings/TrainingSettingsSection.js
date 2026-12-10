@@ -1,16 +1,17 @@
-// @ts-nocheck
 import { escapeHtml } from '../../../domain/utils/HtmlSanitizer.js';
 import { ThemePickerRenderer } from '../../components/ThemePickerRenderer.js';
+
 /**
  * Seção de Aparência (Modo + 11 Temas de Design System), Treino & Recuperação (Fit Força)
  */
 export class TrainingSettingsSection {
-    static renderMarkup({ state, crossWeight, themeMode, dsTheme = '00-original', resolvedMode = 'light' }) {
-        const currentWeight = Number(state.peso || crossWeight || 80);
-        const rest = Number(state.rest || 90);
-        const met = Number(state.met || 3.5);
-        const prog = state.prog || { on: true, inc: 2.5 };
-        return `
+  static renderMarkup({ state, crossWeight, themeMode, dsTheme = '00-original', resolvedMode = 'light' }) {
+    const currentWeight = Number(state.peso || crossWeight || 80);
+    const rest = Number(state.rest || 90);
+    const met = Number(state.met || 3.5);
+    const prog = state.prog || { on: true, inc: 2.5 };
+
+    return `
       <!-- SEÇÃO 0: APARÊNCIA & DESIGN SYSTEM -->
       <div class="sec-h" style="margin-top:0"><b>Aparência</b></div>
       <div class="glass pad form" style="margin-bottom:14px">
@@ -73,59 +74,60 @@ export class TrainingSettingsSection {
         <button type="button" class="btn pri block" id="btnSaveTreinoCfg" style="margin-top:4px">Salvar Preferências de Treino</button>
       </div>
     `;
+  }
+
+  static bindEvents(container, state, { storage, theme, toast, onReload }) {
+    container.querySelectorAll('.segc[data-for="tema"] button[data-v]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!theme) return;
+        theme.set(btn.dataset.v);
+        container
+          .querySelectorAll('.segc[data-for="tema"] button')
+          .forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        if (typeof onReload === 'function') onReload();
+      });
+    });
+
+    ThemePickerRenderer.bindGalleryEvents(container, {
+      onSelect: (nextId, nextTheme) => {
+        if (theme) theme.setDesignTheme(nextId);
+        if (toast) toast.show(`Tema aplicado: ${nextTheme.name}`);
+      }
+    });
+
+    const chkProg = container.querySelector('#chkProgOn');
+    const boxProgInc = container.querySelector('#boxProgInc');
+    if (chkProg && boxProgInc) {
+      chkProg.onchange = () => {
+        boxProgInc.style.display = chkProg.checked ? '' : 'none';
+      };
     }
-    static bindEvents(container, state, { storage, theme, toast, onReload }) {
-        container.querySelectorAll('.segc[data-for="tema"] button[data-v]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (!theme)
-                    return;
-                theme.set(btn.dataset.v);
-                container
-                    .querySelectorAll('.segc[data-for="tema"] button')
-                    .forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-                if (typeof onReload === 'function')
-                    onReload();
-            });
-        });
-        ThemePickerRenderer.bindGalleryEvents(container, {
-            onSelect: (nextId, nextTheme) => {
-                if (theme)
-                    theme.setDesignTheme(nextId);
-                if (toast)
-                    toast.show(`Tema aplicado: ${nextTheme.name}`);
-            }
-        });
-        const chkProg = container.querySelector('#chkProgOn');
-        const boxProgInc = container.querySelector('#boxProgInc');
-        if (chkProg && boxProgInc) {
-            chkProg.onchange = () => {
-                boxProgInc.style.display = chkProg.checked ? '' : 'none';
-            };
+
+    const btnSave = container.querySelector('#btnSaveTreinoCfg');
+    if (btnSave) {
+      btnSave.onclick = () => {
+        const inpWeight = container.querySelector('#inpSetWeight');
+        const inpRest = container.querySelector('#inpSetRest');
+        const selMet = container.querySelector('#selSetMet');
+        const selInc = container.querySelector('#selProgInc');
+
+        if (inpWeight) {
+          const w = Number(inpWeight.value);
+          state.peso = Number.isFinite(w) && w >= 30 && w <= 350 ? w : 80;
         }
-        const btnSave = container.querySelector('#btnSaveTreinoCfg');
-        if (btnSave) {
-            btnSave.onclick = () => {
-                const inpWeight = container.querySelector('#inpSetWeight');
-                const inpRest = container.querySelector('#inpSetRest');
-                const selMet = container.querySelector('#selSetMet');
-                const selInc = container.querySelector('#selProgInc');
-                if (inpWeight) {
-                    const w = Number(inpWeight.value);
-                    state.peso = Number.isFinite(w) && w >= 30 && w <= 350 ? w : 80;
-                }
-                if (inpRest) {
-                    const r = Math.round(Number(inpRest.value));
-                    state.rest = Number.isFinite(r) && r >= 15 && r <= 600 ? r : 90;
-                }
-                if (selMet)
-                    state.met = Number(selMet.value) || 3.5;
-                state.prog = {
-                    on: chkProg ? chkProg.checked : true,
-                    inc: selInc ? Number(selInc.value) || 2.5 : 2.5
-                };
-                storage.saveState(state);
-                toast.show('Preferências de treino salvas com sucesso.');
-            };
+        if (inpRest) {
+          const r = Math.round(Number(inpRest.value));
+          state.rest = Number.isFinite(r) && r >= 15 && r <= 600 ? r : 90;
         }
+        if (selMet) state.met = Number(selMet.value) || 3.5;
+        state.prog = {
+          on: chkProg ? chkProg.checked : true,
+          inc: selInc ? Number(selInc.value) || 2.5 : 2.5
+        };
+
+        storage.saveState(state);
+        toast.show('Preferências de treino salvas com sucesso.');
+      };
     }
+  }
 }
