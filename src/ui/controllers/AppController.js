@@ -2,6 +2,32 @@ import { APP_ICON } from '../assets/AppIcon.js';
 import { PinPad } from '../components/PinPad.js';
 import { BiometricsAdapter } from '../../infrastructure/security/BiometricsAdapter.js';
 import { SecurityRecoveryService } from '../../infrastructure/security/SecurityRecoveryService.js';
+import { PinLockPolicy } from '../../domain/models/PinLockPolicy.js';
+import { PinGuardService } from '../../application/services/PinGuardService.js';
+import { escapeHtml } from '../../domain/utils/HtmlSanitizer.js';
+
+// Ao voltar de segundo plano depois deste tempo, o PIN é pedido de novo.
+const RELOCK_AFTER_MS = 120000;
+const UI_STATE_KEY = 'fit_forca_ui_v1';
+const UNLOCK_TS_KEY = 'fit_forca_unlock_ts';
+
+function readSessionJson(key) {
+  try {
+    if (typeof sessionStorage === 'undefined') return {};
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) || {} : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function patchSessionJson(key, patch) {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    const next = { ...readSessionJson(key), ...patch };
+    sessionStorage.setItem(key, JSON.stringify(next));
+  } catch (_) {}
+}
 
 /**
  * Controller Central da Aplicação (Navegação, Ciclo de Vida, Coordenação de Views e Bloqueio por PIN)
@@ -27,8 +53,22 @@ export class AppController {
     this._toast = toast;
 
     this._storage = this._settings._storage;
-    this._currentTab = 'hoje';
+    this._currentTab = null;
+    this._hasRenderedOnce = false;
     this._unlocked = false;
+    this._locked = false;
+    this._hiddenAt = 0;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const ts = Number(sessionStorage.getItem(UNLOCK_TS_KEY) || 0);
+        if (ts > 0 && Date.now() - ts < RELOCK_AFTER_MS) {
+          this._unlocked = true;
+        }
+      }
+    } catch (_) {}
+    // Antes de qualquer view salvar algo: sem estado persistido = primeiro acesso neste aparelho.
+    this._firstRun =
+      typeof this._storage.hasPersistedState === 'function' ? !this._storage.hasPersistedState() : false;
   }
 
   init() {
@@ -38,81 +78,273 @@ export class AppController {
       appIconEl.src = APP_ICON;
     }
 
-    // 2. Inicializar Subcontrollers
+    // 2. Restaurar estado de sessão das subviews antes de inicializar
+    const savedUi = readSessionJson(UI_STATE_KEY);
+    if (savedUi.trainSub && ['hoje', 'fichas', 'hist', 'ex'].includes(savedUi.trainSub)) {
+      this._training._activeSubtab = savedUi.trainSub;
+    }
+    if (typeof savedUi.exCat === 'string') this._training._exCat = savedUi.exCat;
+    if (typeof savedUi.exQuery === 'string') this._training._exQuery = savedUi.exQuery;
+    if (typeof savedUi.musCat === 'string') this._muscles._category = savedUi.musCat;
+    if (typeof savedUi.musReg === 'string') this._muscles._region = savedUi.musReg;
+    if (typeof savedUi.musQuery === 'string') this._muscles._query = savedUi.musQuery;
+
+    // 3. Inicializar Subcontrollers
     this._today.init();
     this._muscles.init();
     this._training.init();
     this._week.init();
     this._settings.init();
 
-    // 3. Configurar Navegação por Abas e Hash
+    // 4. Configurar Navegação por Abas, Sub-rotas e Persistência de Rolagem
     window.addEventListener('hashchange', () => this.handleHashChange());
     const navLinks = document.querySelectorAll('nav a[data-v]');
     navLinks.forEach(link => {
       link.addEventListener('click', e => {
         const view = link.dataset.v;
         if (view) {
-          window.location.hash = view;
+          e.preventDefault();
+          const targetHash = view === 'treino' && this._training._activeSubtab
+            ? `treino/${this._training._activeSubtab}`
+            : view;
+          window.location.hash = targetHash;
         }
       });
     });
 
-    // 4. Observar Cronômetro de Descanso
-    this._timer.subscribe(timerState => {
-      this.handleTimerTick(timerState);
+    const touchActivity = () => {
+      if (this._unlocked) {
+        try { sessionStorage.setItem(UNLOCK_TS_KEY, String(Date.now())); } catch (_) {}
+      }
+    };
+    ['pointerdown', 'keydown', 'touchstart'].forEach(ev => {
+      window.addEventListener(ev, touchActivity, { passive: true });
     });
+    window.addEventListener('scroll', () => {
+      if (!this._locked && this._hasRenderedOnce) {
+        patchSessionJson(UI_STATE_KEY, { scrollY: window.scrollY || 0 });
+      }
+    }, { passive: true });
 
-    // 5. Carga Inicial
-    this.handleHashChange();
+    // 4. O descanso aparece só no cartão "Descanso" do treino (LiveWorkoutView); sem faixa extra no topo.
 
-    // 6. Verificação de Bloqueio por PIN (Proteção contra Olhares Curiosos)
+    // 5. Bloqueio por PIN: decide antes de renderizar qualquer dado (nada de views por trás do bloqueio)
+    document.addEventListener('visibilitychange', () => this._onVisibility());
     this.checkAppLock();
   }
 
-  checkAppLock() {
-    const state = this._storage.loadState();
-    const lockEl = document.querySelector('#lock');
-    if (!lockEl) return;
-
-    // Se o usuário possui PIN configurado e o bloqueio está ativo
-    if (state.pin && state.lockEnabled !== false && !this._unlocked) {
-      lockEl.hidden = false;
-      const box = lockEl.querySelector('.lockc');
-      if (box) {
-        PinPad.render(box, {
-          mode: 'verify',
-          title: 'Fit Força',
-          sub: 'Digite seu PIN para desbloquear.',
-          len: state.pinLen,
-          bio: !!state.bio,
-          onBio: async () => {
-            const ok = await BiometricsAdapter.authenticateBiometrics(state.bio);
-            if (ok) {
-              this._unlocked = true;
-              lockEl.hidden = true;
-              PinPad.clearActive();
-              this._toast.show('Acesso biométrico confirmado.');
-            }
-          },
-          check: async v => {
-            const h = await BiometricsAdapter.hashPin(v);
-            return h === state.pin;
-          },
-          onOk: () => {
-            this._unlocked = true;
-            lockEl.hidden = true;
-            PinPad.clearActive();
-            this._toast.show('Acesso liberado.');
-          },
-          onForgot: () => this.promptRecoverPin(state, lockEl)
-        });
-      }
-    } else {
-      lockEl.hidden = true;
+  _onVisibility() {
+    if (document.hidden) {
+      this._hiddenAt = Date.now();
+      return;
+    }
+    const away = this._hiddenAt ? Date.now() - this._hiddenAt : 0;
+    this._hiddenAt = 0;
+    const st = this._storage.loadState();
+    if (away > RELOCK_AFTER_MS && st.pin && st.lockEnabled !== false) {
+      this._unlocked = false;
+      try { sessionStorage.removeItem(UNLOCK_TS_KEY); } catch (_) {}
+      try { this._sheet.close(); } catch (_) {}
+      this.checkAppLock();
     }
   }
 
-  promptRecoverPin(state, lockEl) {
+  _setLocked(on) {
+    this._locked = on;
+    const lockEl = document.querySelector('#lock');
+    if (lockEl) lockEl.hidden = !on;
+    ['.app', 'nav'].forEach(sel => {
+      const el = document.querySelector(sel);
+      if (!el) return;
+      el.toggleAttribute('inert', on);
+      el.style.visibility = on ? 'hidden' : '';
+      if (on) el.setAttribute('aria-hidden', 'true');
+      else el.removeAttribute('aria-hidden');
+    });
+  }
+
+  _release() {
+    this._setLocked(false);
+    this.handleHashChange();
+  }
+
+  _fmtWait(ms) {
+    const sec = Math.ceil(ms / 1000);
+    return sec >= 60 ? `${Math.ceil(sec / 60)} min` : `${sec} s`;
+  }
+
+  _lockMode(state) {
+    if (this._unlocked || state.lockEnabled === false) return 'none';
+    // PIN obrigatório para todos; só quem já desligou o bloqueio (lockEnabled=false) segue sem ele.
+    return state.pin ? 'verify' : 'create';
+  }
+
+  checkAppLock() {
+    const lockEl = document.querySelector('#lock');
+    if (!lockEl) {
+      this.handleHashChange();
+      return;
+    }
+    const state = this._storage.loadState();
+
+    if (this._firstRun && !state.pin) {
+      // Marca persistente: recarregar no meio da criação não libera o app.
+      state.pinPending = true;
+      this._storage.saveState(state);
+    }
+    this._firstRun = false;
+
+    const mode = this._lockMode(state);
+    if (mode === 'none') {
+      this._release();
+      return;
+    }
+    this._setLocked(true);
+    if (mode === 'verify') this._renderVerify(lockEl);
+    else this._renderCreate(lockEl);
+  }
+
+  _renderVerify(lockEl) {
+    const box = lockEl.querySelector('.lockc');
+    const state = this._storage.loadState();
+    const tryBio = async () => {
+      const ok = await BiometricsAdapter.authenticateBiometrics(this._storage.loadState().bio);
+      if (ok) {
+        PinGuardService.registerSuccess(this._storage);
+        await this._afterAuth(lockEl, 'Acesso biométrico confirmado.');
+      }
+    };
+
+    PinPad.render(box, {
+      mode: 'verify',
+      title: 'Fit Força',
+      sub: 'Digite seu PIN para desbloquear.',
+      ...PinGuardService.padOptions(this._storage),
+      bio: !!state.bio,
+      onBio: tryBio,
+      onOk: async v => {
+        const st = this._storage.loadState();
+        PinLockPolicy.registerSuccess(st);
+        if (BiometricsAdapter.isLegacyPinRecord(st.pin)) {
+          // Migra o PIN do formato antigo (SHA-256 simples) para PBKDF2 com sal, sem pedir nada ao usuário.
+          try {
+            st.pin = await BiometricsAdapter.createPinRecord(v);
+            st.pinLen = v.length;
+          } catch (_) {}
+        }
+        this._storage.saveState(st);
+        await this._afterAuth(lockEl, 'Acesso liberado.');
+      },
+      onForgot: () => this.promptRecoverPin(lockEl)
+    });
+    if (state.bio) setTimeout(tryBio, 350);
+  }
+
+  _finishUnlock(msg) {
+    this._unlocked = true;
+    try { sessionStorage.setItem(UNLOCK_TS_KEY, String(Date.now())); } catch (_) {}
+    PinPad.clearActive();
+    this._release();
+    if (msg) this._toast.show(msg);
+  }
+
+  /** Depois de provar o PIN (ou a biometria): se as 12 palavras ainda não foram guardadas, mostra-as antes de entrar. */
+  async _afterAuth(lockEl, msg) {
+    const st = this._storage.loadState();
+    if (!st.seedWords || !st.seedHash) {
+      // Veio do bkp com PIN mas sem semente: gera agora e exige a confirmação uma única vez.
+      try {
+        st.seedPending = true;
+        await this._settings.ensureSeed(st);
+        this._storage.saveState(st);
+      } catch (e) {
+        delete st.seedPending;
+      }
+    }
+    if (st.seedPending && st.seedWords && st.seedHash) {
+      PinPad.clearActive();
+      this._renderWords(lockEl, () => this._finishUnlock(msg));
+      return;
+    }
+    this._finishUnlock(msg);
+  }
+
+  /**
+   * Tela das 12 palavras. Só é chamada depois do PIN (criado agora ou verificado);
+   * a pendência fica persistida (seedPending) até o clique em "Guardei as palavras".
+   * Sem botão de copiar: nada vai para área de transferência, console ou URL.
+   */
+  _renderWords(lockEl, next) {
+    const box = lockEl.querySelector('.lockc');
+    const st = this._storage.loadState();
+    const words = st.seedWords || [];
+    box.innerHTML = `
+      <div class="pp" style="width:100%">
+        <h3 class="pp-t">Guarde suas 12 palavras</h3>
+        <p class="pp-s">Elas são a única forma de recuperar o acesso se você esquecer o PIN. Anote em papel, na ordem, e guarde em lugar seguro. Não tire print nem envie por mensagem.</p>
+        <div id="seedWordsGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin:14px 0 10px;text-align:left">
+          ${words.map((w, i) => `<div style="font-size:13px;font-family:monospace;padding:4px 6px;background:var(--glass-strong);border-radius:6px"><span style="color:var(--soft);font-size:11px">${i + 1}.</span> <b>${escapeHtml(w)}</b></div>`).join('')}
+        </div>
+        <div style="font-size:12px;color:var(--soft);margin-bottom:14px;word-break:break-all">Código de verificação: <b style="font-family:monospace">${escapeHtml(st.seedHash || '')}</b></div>
+        <button type="button" class="btn pri" id="btnWordsSaved">Guardei as palavras</button>
+      </div>`;
+    box.querySelector('#btnWordsSaved').onclick = () => {
+      const fresh = this._storage.loadState();
+      delete fresh.seedPending;
+      this._storage.saveState(fresh);
+      next();
+    };
+  }
+
+  _renderCreate(lockEl) {
+    const box = lockEl.querySelector('.lockc');
+    PinPad.renderCreationFlow(box, {
+      title: 'Crie seu PIN',
+      sub: 'Ele protege seus treinos e será pedido sempre que abrir o app.',
+      onDone: async pin => {
+        try {
+          const st = this._storage.loadState();
+          st.pin = await BiometricsAdapter.createPinRecord(pin);
+          st.pinLen = pin.length;
+          st.lockEnabled = true;
+          delete st.pinPending;
+          delete st.pinOfferDismissed;
+          PinLockPolicy.registerSuccess(st);
+          st.seedPending = true;
+          await this._settings.ensureSeed(st);
+          this._storage.saveState(st);
+        } catch (e) {
+          this._toast.show('Não foi possível salvar o PIN: ' + e.message);
+          this._renderCreate(lockEl);
+          return;
+        }
+        PinPad.clearActive();
+        this._renderWords(lockEl, async () => {
+          let bioOk = false;
+          try {
+            bioOk = await BiometricsAdapter.isBiometricsAvailable();
+          } catch (_) {}
+          if (!bioOk) {
+            this._finishUnlock('PIN definido. Seu app está protegido.');
+            return;
+          }
+          PinPad.renderBioOffer(box, {
+            onYes: async () => {
+              const id = await BiometricsAdapter.registerBiometrics();
+              const st = this._storage.loadState();
+              st.bio = id;
+              this._storage.saveState(st);
+              this._finishUnlock('PIN definido. Seu app está protegido.');
+            },
+            onNo: () => this._finishUnlock('PIN definido. Seu app está protegido.')
+          });
+        });
+      }
+    });
+  }
+
+  promptRecoverPin(lockEl) {
+    const state = this._storage.loadState();
     this._sheet.open(`
       <h3 style="margin-top:0">Recuperação de Acesso</h3>
       <p style="font-size:13px;color:var(--soft);margin-bottom:12px">
@@ -133,7 +365,7 @@ export class AppController {
     if (btnCancel) {
       btnCancel.onclick = () => {
         this._sheet.close();
-        this.checkAppLock();
+        this._renderVerify(lockEl);
       };
     }
 
@@ -163,15 +395,18 @@ export class AppController {
         if (boxNew) {
           PinPad.renderCreationFlow(boxNew, {
             onDone: async newPin => {
-              state.pin = await BiometricsAdapter.hashPin(newPin);
-              state.pinLen = newPin.length;
-              state.lockEnabled = true;
-              this._storage.saveState(state);
+              const fresh = this._storage.loadState();
+              fresh.pin = await BiometricsAdapter.createPinRecord(newPin);
+              fresh.pinLen = newPin.length;
+              fresh.lockEnabled = true;
+              delete fresh.seedPending; // quem recupera pelas palavras já as tem
+              PinLockPolicy.registerSuccess(fresh);
+              this._storage.saveState(fresh);
 
               this._unlocked = true;
-              if (lockEl) lockEl.hidden = true;
               PinPad.clearActive();
               this._sheet.close();
+              this._release();
               this._toast.show('Novo PIN redefinido com sucesso! Acesso liberado.');
             }
           });
@@ -181,11 +416,38 @@ export class AppController {
   }
 
   handleHashChange() {
-    const rawHash = (window.location.hash || '#hoje').replace('#', '').trim();
+    // Bloqueado: não renderiza nem troca de aba (mudar o #hash não contorna o PIN).
+    if (this._locked) return;
+    const savedUi = readSessionJson(UI_STATE_KEY);
+    const hasExplicitHash = Boolean(window.location.hash && window.location.hash !== '#');
+    const raw = hasExplicitHash
+      ? window.location.hash.replace(/^#\/?/, '').trim()
+      : (savedUi.fullHash || savedUi.tab || 'hoje');
+    const [rawTab, rawSub] = raw.split('/');
     const validTabs = ['hoje', 'musculos', 'treino', 'semana', 'config'];
-    const activeTab = validTabs.includes(rawHash) ? rawHash : 'hoje';
+    const activeTab = validTabs.includes(rawTab) ? rawTab : 'hoje';
 
+    if (activeTab === 'treino' && rawSub && ['hoje', 'fichas', 'hist', 'ex'].includes(rawSub)) {
+      this._training._activeSubtab = rawSub;
+    }
+
+    const prevTab = this._currentTab;
+    const switchedTab = prevTab !== null && prevTab !== activeTab;
     this._currentTab = activeTab;
+
+    const canonicalHash = activeTab === 'treino'
+      ? `treino/${this._training._activeSubtab || 'hoje'}`
+      : activeTab;
+    patchSessionJson(UI_STATE_KEY, {
+      tab: activeTab,
+      trainSub: this._training._activeSubtab || 'hoje',
+      fullHash: canonicalHash
+    });
+    try {
+      if (typeof history !== 'undefined' && history.replaceState && window.location.hash !== '#' + canonicalHash) {
+        history.replaceState(null, '', '#' + canonicalHash);
+      }
+    } catch (_) {}
 
     // Atualizar Barra Inferior
     document.querySelectorAll('nav a[data-v]').forEach(a => {
@@ -208,8 +470,6 @@ export class AppController {
       }
     });
 
-    window.scrollTo({ top: 0, behavior: 'instant' });
-
     // Chamar render da View ativa
     if (activeTab === 'hoje') {
       this._today.render();
@@ -222,27 +482,16 @@ export class AppController {
     } else if (activeTab === 'config') {
       this._settings.render();
     }
-  }
 
-  handleTimerTick(timerState) {
-    let timerBar = document.querySelector('#activeTimerBar');
-    if (timerState.isRunning) {
-      if (!timerBar) {
-        timerBar = document.createElement('div');
-        timerBar.id = 'activeTimerBar';
-        timerBar.style.cssText = 'position:fixed;top:60px;left:16px;right:16px;background:var(--accent);color:#0E1210;padding:8px 16px;border-radius:20px;font-weight:700;display:flex;justify-content:space-between;align-items:center;z-index:90;box-shadow:0 4px 12px rgba(0,0,0,0.3)';
-        document.body.appendChild(timerBar);
+    if (!this._hasRenderedOnce) {
+      this._hasRenderedOnce = true;
+      const savedScroll = Number(savedUi.scrollY) || 0;
+      if (savedScroll > 0) {
+        requestAnimationFrame(() => window.scrollTo({ top: savedScroll, behavior: 'instant' }));
       }
-      timerBar.innerHTML = `
-        <span>Descanso: <b>${timerState.formatted}</b></span>
-        <button type="button" class="btn sm" id="btnCancelTimer" style="background:#0E1210;color:#fff;padding:2px 8px;border:none">Pular</button>
-      `;
-      const btnSkip = timerBar.querySelector('#btnCancelTimer');
-      if (btnSkip) {
-        btnSkip.onclick = () => this._timer.stop();
-      }
-    } else if (timerBar) {
-      timerBar.remove();
+    } else if (switchedTab) {
+      patchSessionJson(UI_STATE_KEY, { scrollY: 0 });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
   }
 }

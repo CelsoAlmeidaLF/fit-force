@@ -56,7 +56,7 @@ export class CalorieCalculatorModel {
   /**
    * Rateia as calorias totais do treino entre cada exercício proporcionalmente ao tempo e intensidade
    */
-  static calculatePerExerciseCalories(workout, exercisesMap, defaultMet = 3.5, defaultRest = 90) {
+  static calculatePerExerciseCalories(workout, exercisesMap, defaultMet = 3.5, defaultRest = 90, options = {}) {
     if (!workout.caloriesBurned || !workout.exercises || workout.exercises.length === 0) {
       return (workout.exercises || []).map(() => 0);
     }
@@ -64,8 +64,12 @@ export class CalorieCalculatorModel {
     const sessionMet = workout.met || defaultMet;
     const weights = workout.exercises.map(ex => {
       const exEntity = exercisesMap[ex.name];
-      const exSpecificMet = exEntity ? this.getExerciseMet(ex.name) : sessionMet;
-      const durationSec = this.estimateExerciseSeconds(exEntity, ex.sets, defaultRest);
+      const exSpecificMet = options.metOf
+        ? options.metOf(ex)
+        : (exEntity ? this.getExerciseMet(ex.name) : sessionMet);
+      // Descanso próprio do exercício (quando o app informa) em vez de um único valor para todos.
+      const rest = options.restOf ? options.restOf(ex.name) : defaultRest;
+      const durationSec = this.estimateExerciseSeconds(exEntity, ex.sets, rest);
       return durationSec * (exSpecificMet || sessionMet);
     });
 

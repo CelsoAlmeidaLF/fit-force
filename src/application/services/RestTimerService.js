@@ -1,29 +1,33 @@
 import { WebAudioTimerAdapter } from '../../infrastructure/audio/WebAudioTimerAdapter.js';
+import { ResilientTimerCore } from '../../infrastructure/audio/ResilientTimerCore.js';
+import { sharedWakeLock } from '../../infrastructure/device/WakeLockManager.js';
 
 /**
- * Serviço de Aplicação: Cronômetro de Descanso entre Séries
+ * Serviço de Aplicação: Cronômetro de Descanso entre Séries (Resiliente a Background + Wake Lock)
  */
 export class RestTimerService {
-  constructor(defaultRestSeconds = 90) {
+  constructor(defaultRestSeconds = 90, { wakeLock = sharedWakeLock, now = () => Date.now() } = {}) {
     this._defaultSeconds = defaultRestSeconds;
-    this._secondsLeft = 0;
-    this._targetEnd = 0;
-    this._intervalId = null;
     this._listeners = new Set();
+    this._core = new ResilientTimerCore({
+      now,
+      wakeLock,
+      reason: 'force-rest-timer',
+      onTick: () => this._notify(),
+      onComplete: () => WebAudioTimerAdapter.playRestCompletedAlert()
+    });
   }
 
   get isRunning() {
-    return this._secondsLeft > 0 && !!this._intervalId;
+    return this._core.isRunning;
   }
 
   get secondsLeft() {
-    return this._secondsLeft;
+    return this._core.secondsLeft;
   }
 
   get formattedTime() {
-    const mins = Math.floor(this._secondsLeft / 60);
-    const secs = String(this._secondsLeft % 60).padStart(2, '0');
-    return `${mins}:${secs}`;
+    return this._core.formattedTime;
   }
 
   subscribe(callback) {
@@ -32,43 +36,30 @@ export class RestTimerService {
   }
 
   start(seconds = null) {
-    this.stop();
     const duration = seconds !== null ? Number(seconds) : this._defaultSeconds;
-    this._secondsLeft = Math.max(1, duration);
-    this._targetEnd = Date.now() + this._secondsLeft * 1000;
-
-    this._notify();
-
-    this._intervalId = setInterval(() => {
-      const now = Date.now();
-      const left = Math.max(0, Math.ceil((this._targetEnd - now) / 1000));
-      this._secondsLeft = left;
-      this._notify();
-
-      if (left <= 0) {
-        this.stop();
-        WebAudioTimerAdapter.playRestCompletedAlert();
-      }
-    }, 250);
+    this._core.start(Math.max(1, duration));
   }
 
   addTime(seconds = 30) {
-    if (!this.isRunning) {
-      this.start(seconds);
-      return;
-    }
-    this._targetEnd += seconds * 1000;
-    this._secondsLeft += seconds;
-    this._notify();
+    this._core.addTime(seconds);
+  }
+
+  /** Pula o descanso restante imediatamente (sem disparar alerta de conclusão). */
+  skip() {
+    this._core.stop();
+  }
+
+  /** Testa ou dispara o alerta sonoro + vibração (Web Audio API + navigator.vibrate). */
+  playAlert() {
+    WebAudioTimerAdapter.playRestCompletedAlert();
+  }
+
+  reconcile() {
+    return this._core.reconcile();
   }
 
   stop() {
-    if (this._intervalId) {
-      clearInterval(this._intervalId);
-      this._intervalId = null;
-    }
-    this._secondsLeft = 0;
-    this._notify();
+    this._core.stop();
   }
 
   _notify() {
@@ -76,7 +67,7 @@ export class RestTimerService {
       try {
         cb({
           isRunning: this.isRunning,
-          secondsLeft: this._secondsLeft,
+          secondsLeft: this.secondsLeft,
           formatted: this.formattedTime
         });
       } catch (e) {

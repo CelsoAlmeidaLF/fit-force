@@ -1,110 +1,121 @@
 import { CalorieCalculatorModel } from '../../domain/models/CalorieCalculatorModel.js';
+import { WeeklySummaryModel } from '../../domain/models/WeeklySummaryModel.js';
+import { MUSCLE_CATALOG, MUSCLE_BY_ID } from '../../domain/catalogs/MuscleCatalog.js';
+import { MUSCLE_CATEGORIES, PUSH_GROUPS, PULL_GROUPS } from '../../domain/catalogs/ExerciseCatalog.js';
 import { FormatUtils } from '../../domain/utils/FormatUtils.js';
 
+const esc = FormatUtils.escapeHtml;
+const nf = (n, d = 0) => FormatUtils.formatNumber(n, d);
+const CATS = MUSCLE_CATEGORIES.slice(1);
+
 /**
- * Controller da Aba "Semana" (Análises, Balanço Empurrar/Puxar e Volume 7 Dias)
+ * Controller da aba "Semana": gasto, exercícios que mais gastaram, séries por grupo,
+ * equilíbrio empurrar x puxar, evolução de carga e músculos sem treino.
  */
 export class WeekViewController {
-  constructor(storageAdapter, readinessService, exerciseService, bottomSheet) {
+  constructor(storageAdapter, readinessService, exerciseService, bottomSheet, workoutService) {
     this._storage = storageAdapter;
-    this._readinessService = readinessService;
+    this._readiness = readinessService;
     this._exerciseService = exerciseService;
     this._sheet = bottomSheet;
+    this._workout = workoutService;
+    this._evoExercise = '';
+    this._evoMetric = 'kg';
   }
 
   init() {
-    const vSemana = document.querySelector('#v-semana');
-    if (vSemana) {
-      vSemana.addEventListener('click', e => {
-        const calInfoBtn = e.target.closest('[data-calinfo]');
-        if (calInfoBtn) {
-          this.openCalorieExplanationModal();
-        }
-      });
-    }
+    const root = document.querySelector('#v-semana');
+    root.addEventListener('click', e => {
+      if (e.target.closest('[data-calinfo]')) { this.openCalorieExplanationModal(); return; }
+      const m = e.target.closest('.segc[data-for="evoM"] button[data-v]');
+      if (m) { this._evoMetric = m.dataset.v; this.render(); }
+    });
+    root.addEventListener('change', e => {
+      if (e.target.id === 'evS') { this._evoExercise = e.target.value; this.render(); }
+    });
+    window.addEventListener('resize', () => this._drawEvolution());
   }
 
   render() {
-    const report = this._readinessService.getWeeklyVolumeReport();
-    const forgotten = this._readinessService.getForgottenMusclesReport();
     const state = this._storage.loadState();
+    const log = state.log || [];
+    this._renderKcal(state, log);
+    this._renderVolume(log);
+    this._renderEvolution(state);
+    this._renderNeglected(log);
+  }
 
-    // 1. Box de Calorias e Resumo
-    const kcBox = document.querySelector('#kcBox');
-    if (kcBox) {
-      const weightKg = Number(state.peso) || this._storage.getCrossAppWeight() || 80;
-      kcBox.innerHTML = `
-        <div class="kc glass">
-          <div><small>Calorias</small><b class="num">${FormatUtils.formatNumber(report.totalCalories7Days)} kcal</b></div>
-          <div><small>Treinos</small><b class="num">${report.recentWorkoutsCount}</b></div>
-          <div><small>MET Médio</small><b class="num">${FormatUtils.formatNumber(state.met || 3.5, 1)}</b></div>
-        </div>
-        <p class="note" style="margin-top:8px">
-          Estimativa: MET ${FormatUtils.formatNumber(state.met || 3.5, 1)} × ${FormatUtils.formatNumber(weightKg, 1)} kg × tempo de treino.
-          <button type="button" class="link" data-calinfo="1" style="padding:0;margin-left:4px">Como calculamos</button>
-        </p>
-      `;
-    }
+  _renderKcal(state, log) {
+    const t = WeeklySummaryModel.totals(log);
+    const weightKg = this._workout.resolveBodyWeight(state);
+    const met = state.met || 3.5;
+    const top = WeeklySummaryModel.topExercises(log, w => this._workout.kcalPerExercise(w, state));
+    const linked = state.sync !== false && this._storage.getCrossAppWeight() !== null;
+    document.querySelector('#kcBox').innerHTML = `
+      <div class="kc glass"><div><small>Calorias</small><b class="num">${nf(t.kcal)} kcal</b></div><div><small>Tempo</small><b class="num">${t.timeText}</b></div><div><small>Treinos</small><b class="num">${t.count}</b></div></div>
+      <p class="note">Estimativa: MET ${nf(met, 1)} (${CalorieCalculatorModel.MET_LEVELS[met] || ''}) × ${nf(weightKg, 1)} kg × tempo de treino. ${linked ? 'Somado no diário do Fit Systekna.' : ''} <button type="button" class="link" data-calinfo="1" style="padding:0">Como calculamos</button></p>
+      ${top.length ? `<div class="sec-h" style="margin-top:14px"><b>Exercícios que mais gastaram</b><span class="note" style="margin:0">7 dias</span></div>
+      <div class="glass list">${top.map((x, i) => `<div class="kx"><div class="t"><b>${i + 1}. ${esc(x.name)}</b></div><span class="v num">≈ ${nf(x.kcal)} kcal</span></div>`).join('')}</div>` : ''}`;
+  }
 
-    // 2. Séries por Grupo (Faixa tracejada 10 a 20 séries)
-    const volEl = document.querySelector('#vol');
-    if (volEl) {
-      const groups = Object.entries(report.groupSets || {});
-      if (!groups.length) {
-        volEl.innerHTML = '<p class="note" style="padding:10px">Nenhum treino registrado nos últimos 7 dias.</p>';
-      } else {
-        volEl.innerHTML = groups.map(([grp, sets]) => {
-          const pct = Math.min(100, Math.round((sets / 20) * 100));
-          return `
-            <div style="margin-bottom:8px">
-              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px">
-                <span>${FormatUtils.escapeHtml(grp)}</span>
-                <b>${sets} séries</b>
-              </div>
-              <div style="height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden">
-                <div style="height:100%;width:${pct}%;background:${sets >= 10 ? 'var(--ok)' : 'var(--warn)'}"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-    }
+  _renderVolume(log) {
+    const v = WeeklySummaryModel.setsByCategory(log, MUSCLE_BY_ID, CATS, PUSH_GROUPS, PULL_GROUPS);
+    const { from, to } = WeeklySummaryModel.REFERENCE_BAND;
+    document.querySelector('#vol').innerHTML = CATS.map(([k, l]) => `<div class="vbar"><span>${l}</span><div class="tr"><span class="band" style="--a:${from / v.max * 100}%;--w:${(to - from) / v.max * 100}%"></span><i style="--v:${v.sets[k] / v.max * 100}%"></i></div><b class="num" style="text-align:right">${v.sets[k]}</b></div>`).join('');
+    const total = v.push + v.pull;
+    document.querySelector('#balBox').innerHTML = total
+      ? `<div style="display:flex;justify-content:space-between;font-size:14px"><b>Empurrar ${v.push}</b><b>Puxar ${v.pull}</b></div>
+         <div class="bal"><i style="width:${v.push / total * 100}%;background:var(--accent)"></i><i style="width:${v.pull / total * 100}%;background:var(--fire)"></i></div>
+         <small style="color:var(--soft)">${WeeklySummaryModel.balanceHint(v.push, v.pull)}</small>`
+      : '<div class="empty" style="padding:8px">Sem treinos nos últimos 7 dias.</div>';
+  }
 
-    // 3. Balanço Empurrar × Puxar
-    const balBox = document.querySelector('#balBox');
-    if (balBox) {
-      const push = report.pushSets || 0;
-      const pull = report.pullSets || 0;
-      const total = push + pull || 1;
-      const pushPct = Math.round((push / total) * 100);
-      const pullPct = Math.round((pull / total) * 100);
+  _renderEvolution(state) {
+    const hc = state.hc || {};
+    const names = Object.keys(hc).filter(n => (hc[n] || []).length).sort((a, b) => a.localeCompare(b, 'pt'));
+    if (!names.includes(this._evoExercise)) this._evoExercise = names[0] || '';
+    const el = document.querySelector('#evo');
+    if (!names.length) { el.innerHTML = '<div class="glass empty">Conclua treinos anotando a carga das séries para ver a evolução.</div>'; return; }
+    const H = hc[this._evoExercise];
+    const val = h => (this._evoMetric === 'e1' ? (h.e1 || h.kg) : h.kg);
+    const ini = val(H[0]);
+    const last = val(H[H.length - 1]);
+    const up = last >= ini;
+    el.innerHTML = `
+      <div class="f"><label for="evS">Exercício</label><select id="evS">${names.map(n => `<option${n === this._evoExercise ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+      <div style="margin-top:10px"><div class="segc" data-for="evoM" role="group">${[['kg', 'Carga máxima'], ['e1', '1RM estimado']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === this._evoMetric}">${l}</button>`).join('')}</div></div>
+      <div class="glass pad" style="margin-top:10px"><div class="mini" style="margin:0 0 12px"><div><small>Inicial</small><b class="num">${nf(ini, 1)} kg</b></div><div><small>Atual</small><b class="num">${nf(last, 1)} kg</b></div><div><small>Evolução</small><b class="num" style="color:var(${up ? '--ok' : '--bad'})">${up ? '+' : ''}${nf(last - ini, 1)} kg</b></div></div>
+      <div class="evo"><svg id="evoSvg" role="img" aria-label="Evolução de carga de ${esc(this._evoExercise)}"></svg></div>
+      ${this._evoMetric === 'e1' ? '<small style="color:var(--soft);display:block;margin-top:8px">1RM estimado (fórmula de Epley): a carga que você levantaria uma única vez. Use como referência de força, sem testar o máximo sem orientação.</small>' : ''}</div>`;
+    requestAnimationFrame(() => this._drawEvolution());
+  }
 
-      balBox.innerHTML = `
-        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
-          <span>Empurrar: <b>${push} séries</b> (${pushPct}%)</span>
-          <span>Puxar: <b>${pull} séries</b> (${pullPct}%)</span>
-        </div>
-        <div style="height:10px;display:flex;border-radius:5px;overflow:hidden">
-          <div style="width:${pushPct}%;background:var(--info)"></div>
-          <div style="width:${pullPct}%;background:var(--accent)"></div>
-        </div>
-      `;
-    }
+  _drawEvolution() {
+    const s = document.querySelector('#evoSvg');
+    if (!s) return;
+    const W = s.clientWidth;
+    const Hh = s.clientHeight;
+    const H = (this._storage.loadState().hc || {})[this._evoExercise] || [];
+    if (!W || !H.length) return;
+    const ks = H.map(h => (this._evoMetric === 'e1' ? (h.e1 || h.kg) : h.kg));
+    const lo = Math.floor(Math.min(...ks) * 0.9);
+    const hi = Math.ceil(Math.max(...ks) * 1.08) || 1;
+    const L = 34; const R = 10; const T = 12; const B = 22; const n = H.length;
+    const X = i => (n === 1 ? (L + W - R) / 2 : L + i / (n - 1) * (W - L - R));
+    const Y = k => T + (hi - k) / ((hi - lo) || 1) * (Hh - T - B);
+    const pts = H.map((h, i) => [X(i), Y(ks[i])]);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const dBR = d => FormatUtils.formatDateBr(d).slice(0, 5);
+    s.innerHTML = [lo, Math.round((lo + hi) / 2), hi].map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`).join('')
+      + `<path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${H[i].pr ? 'var(--ok)' : 'var(--accent)'}" stroke="#fff" stroke-width="1.5"/>`).join('')}`
+      + `<text x="${L}" y="${Hh - 4}">${dBR(H[0].d)}</text>${n > 1 ? `<text x="${W - R}" y="${Hh - 4}" text-anchor="end">${dBR(H[n - 1].d)}</text>` : ''}`;
+  }
 
-    // 4. Músculos sem treino há mais de 14 dias
-    const esqEl = document.querySelector('#esq');
-    if (esqEl) {
-      if (!forgotten.length) {
-        esqEl.innerHTML = '<p class="note" style="padding:10px">Todos os músculos receberam estímulo recente.</p>';
-      } else {
-        esqEl.innerHTML = forgotten.slice(0, 8).map(item => `
-          <div style="padding:6px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;font-size:13px">
-            <span>${FormatUtils.escapeHtml(item.muscle.n)}</span>
-            <small style="color:var(--bad)">${item.daysSince ? item.daysSince + ' dias atrás' : 'Nunca estimulado'}</small>
-          </div>
-        `).join('');
-      }
-    }
+  _renderNeglected(log) {
+    const by = WeeklySummaryModel.neglectedByCategory(log, MUSCLE_CATALOG, CATS);
+    document.querySelector('#esq').innerHTML = by.length
+      ? by.map(x => `<div class="exrow"><div class="t"><b>${esc(x.label)}</b><small>${x.list.slice(0, 4).map(m => esc(m.n)).join(', ')}${x.list.length > 4 ? ' e mais ' + (x.list.length - 4) : ''}</small></div><span class="num" style="color:var(--soft);font-size:13px">${x.list.length}</span></div>`).join('')
+      : '<div class="empty">Todos os músculos foram treinados nas últimas 2 semanas.</div>';
   }
 
   openCalorieExplanationModal() {

@@ -1,196 +1,111 @@
-import { MUSCLE_CATALOG, MUSCLE_BY_ID } from '../../domain/catalogs/MuscleCatalog.js';
+import { MUSCLE_CATALOG } from '../../domain/catalogs/MuscleCatalog.js';
 import { MUSCLE_CATEGORIES } from '../../domain/catalogs/ExerciseCatalog.js';
 import { MuscleFigureRenderer } from '../components/MuscleFigureRenderer.js';
+import { ExerciseEditorSheet } from '../components/ExerciseEditorSheet.js';
+import { sharedExerciseMediaStore } from '../../infrastructure/storage/ExerciseMediaStore.js';
 import { MuscleRecoveryModel } from '../../domain/models/MuscleRecoveryModel.js';
+import { BodyReadinessModel } from '../../domain/models/BodyReadinessModel.js';
+import { WeeklySummaryModel } from '../../domain/models/WeeklySummaryModel.js';
 import { FormatUtils } from '../../domain/utils/FormatUtils.js';
 
+const esc = FormatUtils.escapeHtml;
+
 /**
- * Controller da Aba "Músculos" (Catálogo Anatômico dos 41 Músculos e Ficha Detalhada)
+ * Controller da aba "Músculos": catálogo com foto, selo de status em texto e ficha do músculo.
  */
 export class MusclesViewController {
-  constructor(storageAdapter, readinessService, exerciseService, bottomSheet, toast) {
+  constructor(storageAdapter, readinessService, exerciseService, muscleSheets) {
     this._storage = storageAdapter;
-    this._readinessService = readinessService;
-    this._exerciseService = exerciseService;
-    this._sheet = bottomSheet;
-    this._toast = toast;
-    this._currentCategory = 'all';
-    this._currentQuery = '';
+    this._readiness = readinessService;
+    this._exercises = exerciseService;
+    this._muscleSheets = muscleSheets;
+    this._category = 'all';
+    this._query = '';
+    this._region = '';
+  }
+
+  _persistUi() {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      const cur = JSON.parse(sessionStorage.getItem('fit_forca_ui_v1') || '{}');
+      sessionStorage.setItem('fit_forca_ui_v1', JSON.stringify({
+        ...cur,
+        musCat: this._category,
+        musReg: this._region,
+        musQuery: this._query
+      }));
+    } catch (_) {}
   }
 
   init() {
-    const searchInput = document.querySelector('#mq');
-    if (searchInput) {
-      searchInput.addEventListener('input', e => {
-        this._currentQuery = e.target.value || '';
+    const mqEl = document.querySelector('#mq');
+    if (mqEl && this._query) mqEl.value = this._query;
+    mqEl.addEventListener('input', e => {
+      this._query = e.target.value || '';
+      this._persistUi();
+      this.render();
+    });
+    document.querySelector('#catTabs').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-v]');
+      if (!btn) return;
+      this._category = btn.dataset.v;
+      this._region = '';
+      this._persistUi();
+      btn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      this.render();
+    });
+    document.querySelector('#mgrid').addEventListener('click', e => {
+      const card = e.target.closest('.mcard[data-mus]');
+      if (card) this._muscleSheets.openMuscle(card.dataset.mus);
+    });
+    document.querySelector('#regBox').addEventListener('click', e => {
+      if (e.target.closest('#regClr')) {
+        this._region = '';
+        this._persistUi();
         this.render();
-      });
-    }
+      }
+    });
+  }
 
-    const catTabs = document.querySelector('#catTabs');
-    if (catTabs) {
-      catTabs.innerHTML = `
-        <div class="tabs" role="group" aria-label="Região do corpo">
-          ${MUSCLE_CATEGORIES.map(([id, label]) => `
-            <button type="button" aria-pressed="${id === this._currentCategory}" data-cat="${id}">${label}</button>
-          `).join('')}
-        </div>
-      `;
-      catTabs.addEventListener('click', e => {
-        const btn = e.target.closest('button[data-cat]');
-        if (!btn) return;
-        catTabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
-        btn.setAttribute('aria-pressed', 'true');
-        this._currentCategory = btn.dataset.cat;
-        this.render();
-      });
-    }
-
-    const mgrid = document.querySelector('#mgrid');
-    if (mgrid) {
-      mgrid.addEventListener('click', e => {
-        const card = e.target.closest('.mcard[data-mus]');
-        if (card) {
-          this.openMuscleDetailSheet(card.dataset.mus);
-        }
-      });
-    }
+  /** Vindo do mapa do corpo: filtra pela região tocada */
+  filterByRegion(regionId) {
+    this._region = regionId;
+    this._category = 'all';
+    this._query = '';
+    this._persistUi();
+    const q = document.querySelector('#mq');
+    if (q) q.value = '';
   }
 
   render() {
     const state = this._storage.loadState();
-    const fatigue = this._readinessService.getFatigueMap();
-    const query = FormatUtils.normalizeText(this._currentQuery);
+    const fatigue = this._readiness.getFatigueMap();
+    const q = FormatUtils.normalizeText(this._query.trim());
 
-    const filteredMuscles = MUSCLE_CATALOG.filter(m => {
-      const matchCat = this._currentCategory === 'all' || m.c === this._currentCategory;
-      if (!matchCat) return false;
-      if (!query) return true;
+    document.querySelector('#catTabs').innerHTML = `<div class="tabs" data-for="cat" role="group" aria-label="Região do corpo">${MUSCLE_CATEGORIES.map(([id, label]) => `<button type="button" data-v="${id}" aria-pressed="${id === this._category}">${label}</button>`).join('')}</div>`;
+    document.querySelector('#regBox').innerHTML = this._region
+      ? `<div class="rfil"><span class="t">Região: ${esc(BodyReadinessModel.regionName(this._region))}</span><button type="button" class="link" id="regClr" style="padding:0">Limpar</button></div>` : '';
 
-      const exNames = this._exerciseService.getExercisesForMuscle(m.id).map(e => e.name).join(' ');
-      const searchTarget = FormatUtils.normalizeText(`${m.n} ${m.r} ${m.c} ${exNames}`);
-      return searchTarget.includes(query);
+    const list = MUSCLE_CATALOG.filter(m => {
+      if (this._category !== 'all' && m.c !== this._category) return false;
+      if (this._region && !m.reg.includes(this._region)) return false;
+      if (!q) return true;
+      const ex = this._exercises.getExercisesForMuscle(m.id).map(e => e.name).join(' ');
+      return FormatUtils.normalizeText(`${m.n} ${m.r} ${ex}`).includes(q);
     });
-
-    const mcnt = document.querySelector('#mcnt');
-    if (mcnt) {
-      mcnt.textContent = `${filteredMuscles.length} músculo${filteredMuscles.length === 1 ? '' : 's'}`;
-    }
-
-    const mgrid = document.querySelector('#mgrid');
-    if (mgrid) {
-      if (!filteredMuscles.length) {
-        mgrid.innerHTML = '<p class="note" style="grid-column:1/-1">Nenhum músculo encontrado para esta busca.</p>';
-        return;
-      }
-
-      mgrid.innerHTML = filteredMuscles.map(m => {
-        const st = MuscleRecoveryModel.getMuscleStatus(m.id, fatigue, state.stO);
-        const stIconSvg = MuscleRecoveryModel.getStatusIconSvg(st.key);
-        const imgHtml = MuscleFigureRenderer.renderMuscleImage(m, { size: 'card' });
-        return `
-          <button type="button" class="mcard s-${st.key}" data-mus="${m.id}" aria-label="${FormatUtils.escapeHtml(m.n)}: ${FormatUtils.escapeHtml(st.label)}">
-            <div class="mimg">
-              ${imgHtml}
-              <span class="st"><span class="sti k-${st.key}">${stIconSvg}</span></span>
-            </div>
-            <b>${FormatUtils.escapeHtml(m.n)}</b>
-            <small>${st.label}</small>
-          </button>
-        `;
-      }).join('');
-    }
-  }
-
-  openMuscleDetailSheet(muscleId) {
-    const muscle = MUSCLE_BY_ID[muscleId];
-    if (!muscle) return;
-
-    const state = this._storage.loadState();
-    const fatigue = this._readinessService.getFatigueMap();
-    const st = MuscleRecoveryModel.getMuscleStatus(muscle.id, fatigue, state.stO);
-    const exercises = this._exerciseService.getExercisesForMuscle(muscle.id);
-    const stIconSvg = MuscleRecoveryModel.getStatusIconSvg(st.key);
-    const detailImg = MuscleFigureRenderer.renderMuscleImage(muscle, { size: 'detail' });
-
-    const content = `
-      <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
-        <div class="dhero dsm s-${st.key}">
-          ${detailImg}
-        </div>
-        <div>
-          <h3 style="margin:0">${FormatUtils.escapeHtml(muscle.n)}</h3>
-          <div style="font-size:13px;color:var(--soft)">${FormatUtils.escapeHtml(muscle.c)} · ${FormatUtils.escapeHtml(muscle.r)}</div>
-          <div style="margin-top:6px;display:flex;align-items:center;gap:6px"><span class="sti k-${st.key}">${stIconSvg}</span> <b>${st.label}</b></div>
-        </div>
-      </div>
-
-      <p style="font-size:13px;line-height:1.4">${FormatUtils.escapeHtml(muscle.d || '')}</p>
-      ${muscle.dica ? `<div class="glass pad" style="font-size:12px;margin:10px 0"><b>Dica:</b> ${FormatUtils.escapeHtml(muscle.dica)}</div>` : ''}
-
-      <div style="margin:16px 0">
-        <h4 style="margin:0 0 8px">Ajuste manual de prontidão</h4>
-        <div style="display:flex;gap:8px">
-          <button type="button" class="btn sm sec" id="btnStReady">Pronto</button>
-          <button type="button" class="btn sm sec" id="btnStWarn">Quase pronto</button>
-          <button type="button" class="btn sm sec" id="btnStBad">Recuperando</button>
-          ${st.isManual ? `<button type="button" class="btn sm" id="btnStClear">Automático</button>` : ''}
-        </div>
-      </div>
-
-      <div>
-        <h4 style="margin:16px 0 8px">Exercícios associados (${exercises.length})</h4>
-        <div style="max-height:180px;overflow-y:auto;padding-right:10px">
-          ${exercises.map(e => `
-            <div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;display:flex;justify-content:space-between">
-              <span>${FormatUtils.escapeHtml(e.name)}</span>
-              <small style="color:var(--soft)">${e.primaryMuscleId === muscle.id ? 'Principal' : 'Sinérgico'}</small>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-
-    this._sheet.open(content);
-
-    const btnReady = document.querySelector('#btnStReady');
-    if (btnReady) {
-      btnReady.onclick = () => {
-        this._readinessService.setManualOverride(muscle.id, 'ok');
-        this._sheet.close();
-        this.render();
-        this._toast.show(`Status de ${muscle.n} ajustado para Pronto.`);
-      };
-    }
-
-    const btnWarn = document.querySelector('#btnStWarn');
-    if (btnWarn) {
-      btnWarn.onclick = () => {
-        this._readinessService.setManualOverride(muscle.id, 'warn');
-        this._sheet.close();
-        this.render();
-        this._toast.show(`Status de ${muscle.n} ajustado para Quase pronto.`);
-      };
-    }
-
-    const btnBad = document.querySelector('#btnStBad');
-    if (btnBad) {
-      btnBad.onclick = () => {
-        this._readinessService.setManualOverride(muscle.id, 'bad');
-        this._sheet.close();
-        this.render();
-        this._toast.show(`Status de ${muscle.n} ajustado para Recuperando.`);
-      };
-    }
-
-    const btnClear = document.querySelector('#btnStClear');
-    if (btnClear) {
-      btnClear.onclick = () => {
-        this._readinessService.clearManualOverride(muscle.id);
-        this._sheet.close();
-        this.render();
-        this._toast.show(`Status de ${muscle.n} restaurado para cálculo automático.`);
-      };
-    }
+    const volMap = WeeklySummaryModel.setsByMuscle(state.log || [], MUSCLE_CATALOG);
+    document.querySelector('#mcnt').textContent = `${list.length} músculo${list.length === 1 ? '' : 's'}`;
+    document.querySelector('#mgrid').innerHTML = list.length ? list.map(m => {
+      const st = MuscleRecoveryModel.getMuscleStatus(m.id, fatigue, state.stO);
+      const mv = volMap[m.id] || { sets: 0, band: 'none' };
+      const volBadge = mv.sets > 0 ? ` · ${FormatUtils.formatNumber(mv.sets, mv.sets % 1 ? 1 : 0)} sér/7d` : '';
+      const customMedia = sharedExerciseMediaStore.getCached(`muscle:${m.id}`);
+      const figHtml = customMedia
+        ? ExerciseEditorSheet.renderMediaElement(customMedia, 'mimg-custom')
+        : MuscleFigureRenderer.renderMuscleImage(m, { size: 'card' });
+      return `<button type="button" class="mcard" data-mus="${m.id}" aria-label="${esc(m.n)}: ${esc(st.label)}">
+        <div class="mimg">${figHtml}<span class="st">${MuscleFigureRenderer.statusBadge(st.key)}${esc(MuscleFigureRenderer.statusPillText(st))}</span></div>
+        <b>${esc(m.n)}</b><small>${esc(m.r)}${volBadge}</small></button>`;
+    }).join('') : '<div class="glass empty" style="grid-column:1/-1">Nada encontrado.</div>';
   }
 }

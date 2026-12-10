@@ -1,4 +1,6 @@
 import { APP_ICON } from '../assets/AppIcon.js';
+import { Icons } from './Icons.js';
+
 
 /**
  * Componente Visual de Teclado Numérico Tátil Seguro (PIN Pad)
@@ -40,11 +42,11 @@ export class PinPad {
             .join('')}
           ${
             options.bio
-              ? '<button type="button" data-k="bio" class="fx" aria-label="Usar biometria"><svg class="fi" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg></button>'
+              ? `<button type="button" data-k="bio" class="fx" aria-label="Usar biometria">${Icons.get('fingerprint', 24)}</button>`
               : '<span></span>'
           }
           <button type="button" data-k="0">0</button>
-          <button type="button" data-k="del" class="fx" aria-label="Apagar"><svg class="fi" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></svg></button>
+          <button type="button" data-k="del" class="fx" aria-label="Apagar">${Icons.get('delete', 24)}</button>
         </div>
         ${options.mode === 'create' ? '<button type="button" class="btn pri pp-ok" disabled style="width:100%;margin-top:8px">Continuar</button>' : ''}
         ${options.foot || ''}
@@ -99,6 +101,14 @@ export class PinPad {
         draw();
         return;
       }
+      if (options.locked) {
+        // Bloqueio por excesso de tentativas: recusa dígitos enquanto o atraso vale.
+        const lockMsg = options.locked();
+        if (lockMsg) {
+          if (err) err.textContent = lockMsg;
+          return;
+        }
+      }
       if (v.length >= 6) return;
       v += k;
       if (err) err.textContent = '';
@@ -113,7 +123,8 @@ export class PinPad {
           return;
         }
         if (v.length >= (options.len || 6)) {
-          fail(options.err || 'PIN incorreto. Tente novamente.');
+          const msg = typeof options.err === 'function' ? options.err() : options.err;
+          fail(msg || 'PIN incorreto. Tente novamente.');
         }
       }
     };
@@ -171,6 +182,30 @@ export class PinPad {
       if (msg && containerEl.querySelector('.pp-e')) containerEl.querySelector('.pp-e').textContent = msg;
     };
     startStepOne();
+  }
+
+  /** Oferta opcional de biometria (após criar o PIN). onYes deve lançar erro se não conseguir ativar. */
+  static renderBioOffer(containerEl, { onYes, onNo }) {
+    this.activePad = null;
+    containerEl.innerHTML = `
+      <div class="pp">
+        <div class="bioic">${Icons.get('fingerprint', 24)}</div>
+        <h3 class="pp-t">Usar biometria?</h3>
+        <p class="pp-s">Desbloqueie o app com a digital ou o rosto, sem digitar o PIN. O PIN continua valendo.</p>
+        <div class="pp-e" role="alert"></div>
+        <button type="button" class="btn pri" id="bioYes">Ativar biometria</button>
+        <button type="button" class="btn sec" id="bioNo">Agora não</button>
+      </div>
+    `;
+    containerEl.querySelector('#bioNo').onclick = () => onNo();
+    containerEl.querySelector('#bioYes').onclick = async () => {
+      try {
+        await onYes();
+      } catch (e) {
+        const el = containerEl.querySelector('.pp-e');
+        if (el) el.textContent = 'Não foi possível ativar agora. Você pode tentar depois, redefinindo o PIN em Configurações.';
+      }
+    };
   }
 
   static clearActive() {

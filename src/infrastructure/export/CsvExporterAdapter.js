@@ -3,7 +3,8 @@
  */
 export class CsvExporterAdapter {
   static escapeCell(value) {
-    const v = value === null || value === undefined ? '' : String(value);
+    let v = value === null || value === undefined ? '' : String(value);
+    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
     return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
 

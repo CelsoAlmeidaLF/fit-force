@@ -1,10 +1,12 @@
 {
   "name": "fit-force",
-  "version": "1.6.0",
+  "version": "1.14.0",
   "description": "Fit Força - Musculação e Prontidão Muscular (PWA Hexagonal Local-First)",
   "type": "module",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "sw:sync": "node tools/sync-sw.mjs",
+    "sw:check": "node tools/sync-sw.mjs --check"
   },
   "author": "Celso de Almeida Leite F",
   "license": "GPL-3.0"
