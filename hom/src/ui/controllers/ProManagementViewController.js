@@ -21,6 +21,40 @@ export class ProManagementViewController {
     }
     init() {
         this.syncNavVisibility();
+        const mobBtn = document.querySelector('#navGestaoMob');
+        if (mobBtn) {
+            mobBtn.addEventListener('click', e => {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                this._openMobileProMenu();
+            }, true);
+        }
+        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+            const mq = window.matchMedia('(min-width: 1024px)');
+            const onChange = () => this.syncNavVisibility();
+            if (typeof mq.addEventListener === 'function')
+                mq.addEventListener('change', onChange);
+        }
+    }
+    _openMobileProMenu() {
+        this._sheet.open(`
+      <h3 style="margin-top:0">Gestão Profissional</h3>
+      <div class="glass list" id="mobProMenu">
+        <button type="button" class="row" data-mob-pro="alunos"><div class="t"><b>Alunos</b><small>Cadastro, edição, exclusão e fichas</small></div>${Icons.get('chevron-right', 18)}</button>
+        <button type="button" class="row" data-mob-pro="calendario"><div class="t"><b>Calendário</b><small>Agenda e acompanhamento dos alunos</small></div>${Icons.get('chevron-right', 18)}</button>
+        <button type="button" class="row" data-mob-pro="caixa"><div class="t"><b>Caixa &amp; Pagamentos</b><small>Mensalidades, despesas e fechamento</small></div>${Icons.get('chevron-right', 18)}</button>
+      </div>
+    `);
+        const list = document.querySelector('#mobProMenu');
+        if (list) {
+            list.addEventListener('click', e => {
+                const b = e.target.closest('[data-mob-pro]');
+                if (!b)
+                    return;
+                this._sheet.close();
+                window.location.hash = `gestao/${b.dataset.mobPro}`;
+            });
+        }
     }
     setSubtab(sub) {
         if (['alunos', 'calendario', 'caixa'].includes(sub)) {
@@ -30,11 +64,15 @@ export class ProManagementViewController {
     syncNavVisibility() {
         const prof = this._svc.getProfile();
         const isPro = prof.role === 'profissional';
+        const isDesk = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
         const st = this._svc._storage.loadState();
         const showMuscles = st.showMusclesView !== false;
-        document.querySelectorAll('nav a[data-pro-sub]').forEach(el => {
-            el.hidden = !isPro;
+        document.querySelectorAll('nav a.nav-pro-desk').forEach(el => {
+            el.hidden = !(isPro && isDesk);
         });
+        const mobEl = document.querySelector('#navGestaoMob');
+        if (mobEl)
+            mobEl.hidden = !(isPro && !isDesk);
         const navMus = document.querySelector('nav a[data-v="musculos"]');
         if (navMus)
             navMus.hidden = !showMuscles;
