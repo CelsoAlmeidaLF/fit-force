@@ -22,14 +22,19 @@ export class ProManagementViewController {
     init() {
         this.syncNavVisibility();
     }
+    setSubtab(sub) {
+        if (['alunos', 'calendario', 'caixa'].includes(sub)) {
+            this._subtab = sub;
+        }
+    }
     syncNavVisibility() {
         const prof = this._svc.getProfile();
         const isPro = prof.role === 'profissional';
         const st = this._svc._storage.loadState();
         const showMuscles = st.showMusclesView !== false;
-        const navEl = document.querySelector('#navGestao');
-        if (navEl)
-            navEl.hidden = !isPro;
+        document.querySelectorAll('nav a[data-pro-sub]').forEach(el => {
+            el.hidden = !isPro;
+        });
         const navMus = document.querySelector('nav a[data-v="musculos"]');
         if (navMus)
             navMus.hidden = !showMuscles;
@@ -47,24 +52,17 @@ export class ProManagementViewController {
             return;
         const prof = this._svc.getProfile();
         if (prof.role !== 'profissional') {
-            root.innerHTML = `<div class="glass pad"><p style="margin:0;color:var(--soft)">Ative o perfil <b>Academia / Personal / Treinador</b> em Configurações para acessar a Gestão de Alunos, Calendário e Caixa.</p></div>`;
+            root.innerHTML = `<div class="glass pad"><p style="margin:0;color:var(--soft)">Ative o perfil <b>Academia / Personal / Treinador</b> em Configurações para acessar Alunos, Calendário e Caixa.</p></div>`;
             return;
         }
-        root.innerHTML = `
-      <div class="tabs" id="proTabs" role="group">
-        <button type="button" data-pt="alunos" aria-pressed="${this._subtab === 'alunos'}">Alunos</button>
-        <button type="button" data-pt="calendario" aria-pressed="${this._subtab === 'calendario'}">Calendário</button>
-        <button type="button" data-pt="caixa" aria-pressed="${this._subtab === 'caixa'}">Caixa &amp; Pagamentos</button>
-      </div>
-      <div id="proBody"></div>
-    `;
-        root.querySelector('#proTabs').addEventListener('click', e => {
-            const btn = e.target.closest('button[data-pt]');
-            if (!btn)
-                return;
-            this._subtab = btn.dataset.pt;
-            this.render();
+        const titles = { alunos: 'Alunos', calendario: 'Calendário', caixa: 'Caixa & Pagamentos' };
+        const h2 = document.querySelector('#v-gestao > h2');
+        if (h2)
+            h2.textContent = titles[this._subtab] || 'Gestão Profissional';
+        document.querySelectorAll('nav a[data-pro-sub]').forEach(a => {
+            a.classList.toggle('on', a.dataset.proSub === this._subtab);
         });
+        root.innerHTML = '<div id="proBody"></div>';
         const body = root.querySelector('#proBody');
         if (this._subtab === 'alunos')
             this._renderStudents(body);

@@ -106,9 +106,12 @@ export class AppController {
                 const view = link.dataset.v;
                 if (view) {
                     e.preventDefault();
-                    const targetHash = view === 'treino' && this._training._activeSubtab
-                        ? `treino/${this._training._activeSubtab}`
-                        : view;
+                    const proSub = link.dataset.proSub;
+                    const targetHash = proSub
+                        ? `gestao/${proSub}`
+                        : view === 'treino' && this._training._activeSubtab
+                            ? `treino/${this._training._activeSubtab}`
+                            : view;
                     window.location.hash = targetHash;
                 }
             });
@@ -534,6 +537,9 @@ export class AppController {
             this._week.render();
         }
         else if (activeTab === 'gestao' && this._pro) {
+            const proSub = (window.location.hash.replace('#', '').split('/')[1] || '').toLowerCase();
+            if (proSub)
+                this._pro.setSubtab(proSub);
             this._pro.render();
         }
         else if (activeTab === 'config') {
