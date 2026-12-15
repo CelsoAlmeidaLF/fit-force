@@ -1949,3 +1949,17 @@ nav a.on span {
   padding: 0 14px !important;
 }
 
+
+@media (max-width: 1023px) {
+  /* Evita pílula duplicada no texto .nav-lbl na barra inferior Mobile */
+  nav a span.nav-lbl,
+  nav a.on span.nav-lbl {
+    width: auto !important;
+    height: auto !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    transform: none !important;
+  }
+}
+
