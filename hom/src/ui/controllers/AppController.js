@@ -491,9 +491,15 @@ export class AppController {
         const prevTab = this._currentTab;
         const switchedTab = prevTab !== null && prevTab !== activeTab;
         this._currentTab = activeTab;
+        const rawParts = (window.location.hash || '').replace(/^#/, '').split('/');
+        const proSubFromHash = activeTab === 'gestao' ? (rawParts[1] || '').toLowerCase() : '';
+        if (proSubFromHash && this._pro)
+            this._pro.setSubtab(proSubFromHash);
         const canonicalHash = activeTab === 'treino'
             ? `treino/${this._training._activeSubtab || 'hoje'}`
-            : activeTab;
+            : activeTab === 'gestao' && this._pro
+                ? `gestao/${this._pro._subtab || 'alunos'}`
+                : activeTab;
         patchSessionJson(UI_STATE_KEY, {
             tab: activeTab,
             trainSub: this._training._activeSubtab || 'hoje',
@@ -537,9 +543,6 @@ export class AppController {
             this._week.render();
         }
         else if (activeTab === 'gestao' && this._pro) {
-            const proSub = (window.location.hash.replace('#', '').split('/')[1] || '').toLowerCase();
-            if (proSub)
-                this._pro.setSubtab(proSub);
             this._pro.render();
         }
         else if (activeTab === 'config') {
