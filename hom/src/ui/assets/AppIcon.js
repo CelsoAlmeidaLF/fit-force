@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Ícone canônico do Fit Força (gerado por ferramentas/gerar_icone_force.py)
  * Haltere neon em linha com pulso, anel metabólico gradiente ciano>verde, no padrão do Fit Smart

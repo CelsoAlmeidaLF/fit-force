@@ -819,3 +819,1148 @@ nav a.on span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+
+/* ============================================================================
+ * SYSTEKNA DESKTOP SHELL — PADRÃO ZION AGENDA (>= 1024px)
+ * ============================================================================ */
+.stk-sb-controls,
+.stk-sb-show-btn {
+  display: none !important;
+}
+
+/* Formulário de Autenticação Desktop (Usuário + Senha) */
+.stk-desktop-auth {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  width: 100% !important;
+  max-width: 360px !important;
+  margin: 0 auto !important;
+  text-align: left !important;
+}
+.stk-desktop-auth .pp-t,
+.stk-desktop-auth .pp-s {
+  text-align: center !important;
+  margin: 0 !important;
+}
+.stk-auth-field {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+.stk-auth-field label {
+  display: block !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--soft, #9bb2c9) !important;
+}
+.stk-auth-field input {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 11px 14px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.16)) !important;
+  background: var(--surface-2, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--ink, var(--text, #eef5f0)) !important;
+  font-size: 14px !important;
+  outline: none !important;
+}
+.stk-auth-field input:focus {
+  border-color: var(--accent, #6fcf97) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #6fcf97) 22%, transparent) !important;
+}
+.stk-pass-wrap {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+}
+.stk-pass-wrap input {
+  padding-right: 44px !important;
+}
+.stk-pass-toggle {
+  position: absolute !important;
+  right: 6px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--soft, #9bb2c9) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+.stk-pass-toggle:hover {
+  color: var(--accent, #6fcf97) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --stk-sb-w: 248px;
+  }
+  html.stk-sidebar-compact {
+    --stk-sb-w: 72px;
+  }
+  html.stk-sidebar-hidden {
+    --stk-sb-w: 0px;
+  }
+
+  /* Oculta menu lateral no primeiro acesso (Onboarding) e na tela de Login */
+  body:has(#onb:not([hidden])) nav,
+  body:has(#lock:not([hidden])) nav,
+  html.stk-sidebar-hidden nav {
+    display: none !important;
+  }
+  .ovl, #lock, #onb {
+    z-index: 120 !important;
+  }
+  #lock .lockc {
+    max-width: 420px !important;
+    padding: 32px 28px !important;
+    border-radius: 20px !important;
+    background: var(--glass-strong, rgba(255, 255, 255, 0.86)) !important;
+    border: 1px solid var(--line, rgba(255, 255, 255, 0.2)) !important;
+    backdrop-filter: blur(22px) saturate(180%) !important;
+    box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.28) !important;
+  }
+
+  /* Sidebar full-height padrão Zion Agenda */
+  nav {
+    position: fixed !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: auto !important;
+    width: var(--stk-sb-w) !important;
+    height: 100dvh !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    z-index: 35 !important;
+    background: var(--glass-strong, rgba(18, 24, 21, 0.92)) !important;
+    border-right: 1px solid var(--line, rgba(255, 255, 255, 0.1)) !important;
+    backdrop-filter: blur(20px) saturate(180%) !important;
+    transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  }
+  nav .bar {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    padding: 20px 10px 0 10px !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+  }
+  nav a {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 14px !important;
+    height: 44px !important;
+    padding: 0 16px !important;
+    border-radius: 12px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    color: var(--soft) !important;
+    position: relative !important;
+  }
+  nav a:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: var(--ink, #eef5f0) !important;
+  }
+  nav a span.nav-ic,
+  nav a > span:first-child {
+    width: 22px !important;
+    height: 22px !important;
+    min-width: 22px !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  nav a span.nav-lbl {
+    width: auto !important;
+    height: auto !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  nav a.on {
+    background: color-mix(in srgb, var(--accent, #6fcf97) 14%, transparent) !important;
+    color: var(--accent, #6fcf97) !important;
+    font-weight: 600 !important;
+  }
+  html.stk-sidebar-compact nav a {
+    justify-content: center !important;
+    padding: 0 !important;
+  }
+  html.stk-sidebar-compact nav a span.nav-lbl {
+    display: none !important;
+  }
+
+  /* Controles no rodapé da sidebar (idêntico ao Zion Agenda .side-desk-ctrls) */
+  .stk-sb-controls {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    margin-top: auto !important;
+    padding: 12px 2px 16px 2px !important;
+    border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1)) !important;
+  }
+  .stk-sb-btn {
+    display: grid !important;
+    place-items: center !important;
+    flex: 1 !important;
+    min-width: 34px !important;
+    height: 36px !important;
+    border: 1px solid var(--line, rgba(255, 255, 255, 0.14)) !important;
+    border-radius: 10px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: var(--ink, var(--soft)) !important;
+    cursor: pointer !important;
+    transition: background 0.15s ease, border-color 0.15s ease !important;
+  }
+  .stk-sb-btn:hover {
+    border-color: var(--accent, #6fcf97) !important;
+    color: var(--accent, #6fcf97) !important;
+    background: rgba(255, 255, 255, 0.09) !important;
+  }
+  html.stk-sidebar-compact .stk-sb-controls {
+    flex-direction: column !important;
+    padding: 10px 4px 14px 4px !important;
+  }
+  html.stk-sidebar-compact .stk-sb-btn {
+    width: 44px !important;
+    flex: none !important;
+  }
+
+  /* Botão de reexibir sidebar no header apenas quando oculta */
+  html.stk-sidebar-hidden .stk-sb-show-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  /* Área principal Desktop sem moldura de celular */
+  body {
+    padding: 0 !important;
+    overflow-x: hidden !important;
+  }
+  body > .app,
+  .app {
+    width: calc(100% - var(--stk-sb-w)) !important;
+    max-width: none !important;
+    min-height: 100vh !important;
+    margin: 0 0 0 var(--stk-sb-w) !important;
+    padding: 0 36px 56px 36px !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    box-sizing: border-box !important;
+  }
+  header.top {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 30 !important;
+    margin: 0 -36px 24px -36px !important;
+    padding: 14px 36px !important;
+    background: color-mix(in srgb, var(--page, #0e1210) 86%, transparent) !important;
+    backdrop-filter: blur(16px) saturate(160%) !important;
+    border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08)) !important;
+  }
+  .app > .view.on,
+  .app > .view.active {
+    display: block !important;
+    max-width: 1120px !important;
+    margin: 0 auto !important;
+  }
+
+  /* Componentes internos horizontais no Desktop */
+  #v-hoje .glass.ready {
+    display: grid !important;
+    grid-template-columns: minmax(280px, 1fr) minmax(340px, 1.2fr) !important;
+    gap: 28px !important;
+    padding: 24px 28px !important;
+    align-items: center !important;
+  }
+  #v-hoje #hojeFichas,
+  #v-hoje #sug {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)) !important;
+    gap: 14px !important;
+  }
+  #v-musculos .mgrid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
+    gap: 14px !important;
+  }
+  .qacts, .acts, #homeQuickBar {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+
+  /* Modal centralizado no Desktop (sem bottom-sheet nem .grab) */
+  .sheet {
+    top: 50% !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    width: min(560px, calc(100vw - 48px)) !important;
+    max-width: 560px !important;
+    max-height: 85vh !important;
+    border-radius: 20px !important;
+    transform: translate(-50%, -48%) scale(0.96) !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  .sheet.on, .sheet.open, .sheet.show {
+    transform: translate(-50%, -50%) scale(1) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+  .sheet .grab {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  #v-hoje #hojeFichas,
+  #v-hoje #sug {
+    align-items: start !important;
+  }
+  #v-hoje #sug > button,
+  #v-hoje #hojeFichas > button {
+    align-self: start !important;
+    height: auto !important;
+    min-height: 44px !important;
+    max-width: 320px !important;
+  }
+}
+
+
+/* ============================================================================
+ * BENTO GRID 12 COLUNAS DESKTOP (>= 1024px) | VERTICAL NATIVO MOBILE (< 1024px)
+ * ============================================================================ */
+@media (max-width: 1023px) {
+  .stk-bento-grid,
+  .stk-bento-col,
+  .stk-bento-block {
+    display: contents;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stk-bento-grid {
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    gap: 20px !important;
+    align-items: start !important;
+  }
+  .stk-bento-col {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+    min-width: 0 !important;
+  }
+  .stk-span-12 { grid-column: span 12 !important; }
+  .stk-span-7  { grid-column: span 7 !important; }
+  .stk-span-6  { grid-column: span 6 !important; }
+  .stk-span-5  { grid-column: span 5 !important; }
+
+  /* Reseta o grid antigo dentro de #sug e #hojeFichas (agora o Bento Grid organiza as colunas) */
+  #v-hoje #hojeFichas,
+  #v-hoje #sug {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  #v-hoje #sug > button,
+  #v-hoje #hojeFichas > button {
+    width: auto !important;
+    align-self: flex-start !important;
+    padding: 0 22px !important;
+    height: 44px !important;
+  }
+  .app > .view.on,
+  .app > .view.active {
+    max-width: 1260px !important;
+  }
+}
+
+
+/* ============================================================================
+ * MATERIAL DESIGN 3 (M3) ADAPTIVE TOKENS — DESKTOP (>= 1024px / >= 1200px)
+ * Referência: https://m3.material.io/foundations/layout/applying-layout/window-size-classes
+ * ============================================================================ */
+@media (min-width: 1024px) {
+  :root {
+    --stk-sb-w: 256px;
+  }
+  html.stk-sidebar-compact {
+    --stk-sb-w: 80px;
+  }
+
+  /* M3 Navigation Drawer / Rail (pílula ativa 9999px, altura 48px) */
+  nav .bar {
+    padding: 16px 12px 0 12px !important;
+    gap: 4px !important;
+  }
+  nav a {
+    height: 48px !important;
+    padding: 0 16px !important;
+    border-radius: 9999px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.01em !important;
+  }
+  nav a.on {
+    border-radius: 9999px !important;
+    background: color-mix(in srgb, var(--accent, #6fcf97) 18%, transparent) !important;
+    color: var(--ink, #ffffff) !important;
+    font-weight: 600 !important;
+  }
+  nav a.on::before {
+    display: none !important;
+  }
+  html.stk-sidebar-compact nav a {
+    width: 56px !important;
+    height: 44px !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+  }
+
+  /* M3 Buttons (Pill shape, altura 40-44px, largura proporcional) */
+  .view .btn {
+    border-radius: 9999px !important;
+    min-height: 40px !important;
+    padding: 0 24px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.01em !important;
+  }
+
+  /* M3 Cards & Surfaces (elevação tonal limpa, raio 20px) */
+  .view .glass {
+    border-radius: 20px !important;
+  }
+  .stk-bento-grid {
+    gap: 24px !important;
+  }
+
+  /* M3 Dialogs (border-radius 28px) */
+  .sheet,
+  #lock .lockc {
+    border-radius: 28px !important;
+  }
+}
+
+@media (min-width: 1200px) {
+  .app > .view.on,
+  .app > .view.active {
+    max-width: 1320px !important;
+  }
+}
+
+
+@media (min-width: 1024px) {
+  nav .bar {
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+  }
+  nav a,
+  .stk-sb-controls {
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  html.stk-sidebar-compact nav a {
+    width: 56px !important;
+  }
+}
+
+
+@media (min-width: 1024px) {
+  /* Listas extensas em Cadastros / Exercícios viram Grid Tabular 2 colunas (Data Table M3) no Desktop */
+  #v-cadastros .glass.list,
+  #v-treino #tv-ex .glass.list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+  }
+  #v-cadastros .glass.list > .row,
+  #v-cadastros .glass.list > .it,
+  #v-treino #tv-ex .glass.list > .row,
+  #v-treino #tv-ex .glass.list > .it {
+    border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08)) !important;
+    border-right: 1px solid var(--line, rgba(255, 255, 255, 0.08)) !important;
+    padding: 12px 18px !important;
+    transition: background 0.14s ease !important;
+  }
+  #v-cadastros .glass.list > .row:nth-child(4n+1),
+  #v-cadastros .glass.list > .row:nth-child(4n+2),
+  #v-treino #tv-ex .glass.list > .row:nth-child(4n+1),
+  #v-treino #tv-ex .glass.list > .row:nth-child(4n+2) {
+    background: rgba(255, 255, 255, 0.02) !important;
+  }
+  #v-cadastros .glass.list > .row:hover,
+  #v-treino #tv-ex .glass.list > .row:hover {
+    background: color-mix(in srgb, var(--accent, #6fcf97) 10%, transparent) !important;
+  }
+  #v-cadastros .glass.list > .row .v,
+  #v-treino #tv-ex .glass.list > .row .v {
+    font-family: "IBM Plex Mono", ui-monospace, monospace !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+}
+
+
+@media (min-width: 1024px) {
+  /* Qualquer lista com 4+ registros vira Tabela / Grid Tabular M3 de 2 colunas no Desktop */
+  .view .glass.list:has(> :nth-child(4)) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+  }
+  .view .glass.list:has(> :nth-child(4)) > .row,
+  .view .glass.list:has(> :nth-child(4)) > .it {
+    border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08)) !important;
+    border-right: 1px solid var(--line, rgba(255, 255, 255, 0.08)) !important;
+    padding: 12px 18px !important;
+    transition: background 0.14s ease !important;
+  }
+  .view .glass.list:has(> :nth-child(4)) > :nth-child(4n+1),
+  .view .glass.list:has(> :nth-child(4)) > :nth-child(4n+2) {
+    background: rgba(255, 255, 255, 0.025) !important;
+  }
+  .view .glass.list:has(> :nth-child(4)) > .row:hover,
+  .view .glass.list:has(> :nth-child(4)) > .it:hover {
+    background: color-mix(in srgb, var(--accent, #6fcf97) 10%, transparent) !important;
+  }
+}
+
+
+@media (min-width: 1024px) {
+  /* M3 Segmented Controls & Tabs compactos no Desktop (nunca esticados em 1200px) */
+  .view .tabs,
+  .view .segc {
+    width: fit-content !important;
+    min-width: 280px !important;
+    max-width: 100% !important;
+  }
+  .view .tabs button,
+  .view .segc button {
+    padding-inline: 22px !important;
+    white-space: nowrap !important;
+  }
+
+  /* Saúde -> Peso (#hPeso): Gráfico (7fr) + Registros (5fr) lado a lado */
+  #v-peso #hPeso {
+    display: grid !important;
+    grid-template-columns: minmax(0, 7fr) minmax(300px, 5fr) !important;
+    gap: 16px 24px !important;
+    align-items: start !important;
+  }
+  #v-peso #hPeso > .f {
+    grid-column: 1 / -1 !important;
+    margin-bottom: 0 !important;
+  }
+  #v-peso #hPeso > .glass.pad {
+    grid-column: 1 !important;
+    grid-row: 2 / span 2 !important;
+  }
+  #v-peso #hPeso > .sec-h {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    margin: 0 !important;
+  }
+  #v-peso #hPeso > #pList {
+    grid-column: 2 !important;
+    grid-row: 2 / span 2 !important;
+    margin-top: 34px !important;
+  }
+  #v-peso #hPeso > .note {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* Saúde -> IMC (#hImc): Card IMC (6fr) + Faixa saudável (6fr) lado a lado */
+  #v-peso #hImc:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 16px 24px !important;
+    align-items: start !important;
+  }
+  #v-peso #hImc > .glass.pad.imc {
+    grid-column: 1 !important;
+    grid-row: 1 / span 2 !important;
+  }
+  #v-peso #hImc > .sec-h {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    margin: 0 !important;
+  }
+  #v-peso #hImc > .imc-list {
+    grid-column: 2 !important;
+    grid-row: 1 / span 2 !important;
+    margin-top: 34px !important;
+  }
+  #v-peso #hImc > .note {
+    grid-column: 1 / -1 !important;
+  }
+}
+
+
+.stk-top-sb-ctrls {
+  display: none !important;
+}
+@media (min-width: 1024px) {
+  .stk-top-sb-ctrls {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    margin-right: 8px !important;
+  }
+  .stk-top-sb-btn[hidden] {
+    display: none !important;
+  }
+}
+
+
+@media (min-width: 1024px) {
+  .stk-span-8 { grid-column: span 8 !important; }
+  .stk-span-4 { grid-column: span 4 !important; }
+
+  /* M3 Top App Bar fixa (altura 64px) + ícones limpos */
+  header.top {
+    height: 64px !important;
+    padding: 0 36px !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+  .stk-top-sb-btn {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 9999px !important;
+    border: none !important;
+    background: transparent !important;
+  }
+  .stk-top-sb-btn:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  /* Faixa superior de ferramentas + atalhos no Fit Smart */
+  .stk-top-toolbar-row {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 14px !important;
+  }
+  .stk-top-toolbar-row .quick {
+    flex: 1 1 420px !important;
+  }
+  .stk-top-toolbar-row #homeQuickBar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    margin: 0 !important;
+  }
+
+  /* Hero KPIs horizontais no Fit Smart (Anel + 3 stats lado a lado) */
+  #v-inicio .glass.today .stats {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+
+  /* Faixa de ações abaixo do Hero Prontidão no Fit Força */
+  .stk-hero-actions {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    flex-wrap: wrap !important;
+  }
+}
+
+
+@media (min-width: 1024px) {
+  /* Equal-Height Bento Grid: alinha perfeitamente a altura dos cards na mesma linha (zero buraco vazio) */
+  .stk-bento-grid {
+    align-items: stretch !important;
+  }
+  .stk-bento-col {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+  }
+  .stk-bento-col > .glass,
+  .stk-bento-col > #mkSec {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+  }
+  .stk-bento-col > #mkSec > .glass {
+    flex: 1 1 auto !important;
+  }
+  .stk-bento-col > .glass.list {
+    justify-content: flex-start !important;
+  }
+
+  /* Toolbar superior alinhada em barra única horizontal sem quebra torta */
+  .stk-top-toolbar-row {
+    height: auto !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+  }
+  .stk-top-toolbar-row .quick {
+    flex: 0 1 520px !important;
+  }
+  .stk-top-toolbar-row #homeQuickBar {
+    flex: 0 1 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+}
+
+
+/* Garante que o atributo HTML [hidden] NUNCA seja sobrescrito por display: grid/flex !important */
+[hidden],
+.view [hidden],
+#v-diario #dDia[hidden],
+#v-peso #hPeso[hidden],
+#v-peso #hImc[hidden] {
+  display: none !important;
+}
+
+
+/* ============================================================================
+ * MATERIAL DESIGN 3 (M3) — CONFORMIDADE DE COMPONENTES DESKTOP (>= 1024px)
+ * ============================================================================ */
+@media (min-width: 1024px) {
+  /* M3 Buttons: nunca esticar botões fora de modais/login; ícones 20px */
+  .view .btn:not(.stk-full),
+  .view .btn.block {
+    width: fit-content !important;
+    min-height: 40px !important;
+    padding: 0 24px !important;
+    border-radius: 9999px !important;
+  }
+  .view .btn svg.fi {
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  /* M3 Lists: altura padronizada 56px mínima */
+  .view .glass.list > .row,
+  .view .glass.list > .it {
+    min-height: 56px !important;
+    align-items: center !important;
+  }
+
+  /* M3 Cards: elevação tonal limpa e borda sutil */
+  .view .glass {
+    border-radius: 20px !important;
+    border: 1px solid var(--line, rgba(255, 255, 255, 0.1)) !important;
+  }
+}
+
+
+.stk-desk-toolbar {
+  display: none !important;
+}
+@media (min-width: 1024px) {
+  .stk-desk-toolbar {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 4px !important;
+    border-radius: 9999px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid var(--line, rgba(255, 255, 255, 0.1)) !important;
+    margin-right: 10px !important;
+  }
+  .stk-tool-btn {
+    height: 32px !important;
+    padding: 0 14px !important;
+    border-radius: 9999px !important;
+    border: none !important;
+    background: transparent !important;
+    color: var(--ink, #eef5f0) !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    transition: background 0.15s ease, color 0.15s ease !important;
+  }
+  .stk-tool-btn:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+  }
+  .stk-tool-btn.pri {
+    background: var(--accent, #1a7ad4) !important;
+    color: #ffffff !important;
+  }
+}
+
+
+@media (min-width: 1024px) {
+  .stk-tool-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+  /* Oculta .quick duplicado no corpo do dashboard Desktop (já está na topbar) */
+  .stk-top-toolbar-row .quick {
+    display: none !important;
+  }
+}
+
+
+/* ============================================================================
+ * SCROLLBARS CUSTOMIZADAS + MODAL DESKTOP M3 + FIX ESPAÇO SIDEBAR OCULTA
+ * ============================================================================ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+@media (min-width: 1024px) {
+  /* Zero espaço vazio à esquerda quando o menu lateral está oculto */
+  html.stk-sidebar-hidden {
+    --stk-sb-w: 0px !important;
+  }
+  html.stk-sidebar-hidden body > .app,
+  html.stk-sidebar-hidden .app {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Modal Desktop M3 mais limpa, espaçosa e com scroll integrado */
+  .sheet {
+    width: min(680px, calc(100vw - 64px)) !important;
+    max-width: 680px !important;
+    max-height: 86vh !important;
+    padding: 24px 28px !important;
+    overflow-y: auto !important;
+    border: 1px solid var(--line, rgba(255, 255, 255, 0.14)) !important;
+    box-shadow: 0 32px 72px -16px rgba(0, 0, 0, 0.55) !important;
+  }
+}
+
+
+@media (min-width: 1024px) {
+  /* Criação/Edição de Ficha como Tela Dedicada Full-Area no Desktop */
+  .sheet:has(#frmFichaEditor), .sheet:has(#frmExEditor), .sheet:has(#musMediaInp), .sheet:has(#saD) {
+    top: 64px !important;
+    left: var(--stk-sb-w) !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: calc(100% - var(--stk-sb-w)) !important;
+    max-width: none !important;
+    height: calc(100vh - 64px) !important;
+    max-height: calc(100vh - 64px) !important;
+    border-radius: 0 !important;
+    border: none !important;
+    border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1)) !important;
+    box-shadow: none !important;
+    transform: none !important;
+    padding: 28px 40px 56px 40px !important;
+    background: var(--page, #0e1210) !important;
+  }
+  .sheet:has(#frmFichaEditor), .sheet:has(#frmExEditor), .sheet:has(#musMediaInp), .sheet:has(#saD) #shBody {
+    max-width: 960px !important;
+    margin: 0 auto !important;
+  }
+}
+
+
+/* Miniatura anatômica/mídia na lista de exercícios */
+.ex-thumb-anat,
+.ex-thumb-ic {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  color: var(--accent, #6fcf97);
+}
+.ex-thumb-anat img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+
+@media (min-width: 1024px) {
+  /* Catálogo de Exercícios (#exCatalogList) em Grid de Cards individuais M3 no Desktop */
+  #v-treino #tv-ex #exCatalogList.glass.list {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+    gap: 16px !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  #v-treino #tv-ex #exCatalogList > .exrow {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    padding: 14px !important;
+    border-radius: 18px !important;
+    background: var(--glass, rgba(255, 255, 255, 0.04)) !important;
+    border: 1px solid var(--line, rgba(255, 255, 255, 0.1)) !important;
+    transition: transform 0.16s ease, border-color 0.16s ease !important;
+  }
+  #v-treino #tv-ex #exCatalogList > .exrow:hover {
+    transform: translateY(-2px) !important;
+    border-color: var(--accent, #6fcf97) !important;
+  }
+  #v-treino #tv-ex #exCatalogList > .exrow .ex-thumb {
+    width: 100% !important;
+    height: 140px !important;
+    min-width: 0 !important;
+    border-radius: 12px !important;
+  }
+  #v-treino #tv-ex #exCatalogList > .exrow .ex-thumb img,
+  #v-treino #tv-ex #exCatalogList > .exrow .ex-thumb video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
+  #v-treino #tv-ex #exCatalogList > .exrow .ex-card-actions {
+    margin-top: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid var(--line, rgba(255, 255, 255, 0.08)) !important;
+  }
+}
+
+
+/* Calendário de Acompanhamento de Alunos (Modo Profissional) */
+.cal-wd {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--soft);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.cal-day {
+  position: relative;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink, #eef5f0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.cal-day:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--accent, #6fcf97);
+}
+.cal-day.on {
+  background: var(--accent, #6fcf97);
+  color: #ffffff;
+  border-color: var(--accent, #6fcf97);
+}
+.cal-day.has small {
+  font-size: 10px;
+  line-height: 1;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+
+/* Calendário Profissional estilo Google Calendar / M3 */
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.cal-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cal-grid {
+  gap: 1px !important;
+  background: var(--line, rgba(255, 255, 255, 0.08)) !important;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+}
+.cal-empty {
+  background: rgba(0, 0, 0, 0.14);
+  min-height: 72px;
+}
+.cal-day {
+  height: auto !important;
+  min-height: 72px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--surface, rgba(20, 24, 28, 0.72)) !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  padding: 6px 8px !important;
+  gap: 4px !important;
+  text-align: left !important;
+}
+.cal-day.wknd {
+  background: rgba(255, 255, 255, 0.02) !important;
+}
+.cal-day:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+}
+.cal-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cal-day.today .cal-num {
+  background: var(--accent, #6fcf97);
+  color: #ffffff;
+}
+.cal-day.on {
+  background: color-mix(in srgb, var(--accent, #6fcf97) 16%, var(--surface, #14181c)) !important;
+  box-shadow: inset 0 0 0 1.5px var(--accent, #6fcf97);
+}
+.cal-evs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  overflow: hidden;
+}
+.cal-ev {
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent, #6fcf97) 22%, transparent);
+  color: var(--ink, #eef5f0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-more {
+  font-size: 10px;
+  color: var(--soft);
+  padding-left: 4px;
+}
+
+
+.cal-nav {
+  flex-shrink: 0 !important;
+}
+.cal-nav .ib {
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+}
+.cal-nav #calToday {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+}
+
+
+@media (max-width: 1023px) {
+  /* Evita pílula duplicada no texto .nav-lbl na barra inferior Mobile */
+  nav a span.nav-lbl,
+  nav a.on span.nav-lbl {
+    width: auto !important;
+    height: auto !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    transform: none !important;
+  }
+}
+

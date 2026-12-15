@@ -1,5 +1,5 @@
 /* Fit Força — service worker modular. Troque VERSAO a cada atualização do app. */
-const VERSAO = 'forca-v1.14.0-20261210r3';
+const VERSAO = 'forca-v1.18.4-20261215';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ const ARQUIVOS = [
   './src/application/services/PlanService.js',
   './src/application/services/RestTimerService.js',
   './src/application/services/StateTransactionService.js',
+  './src/application/services/StudentManagementService.js',
   './src/application/services/WorkoutService.js',
   './src/domain/catalogs/BodyMap.js',
   './src/domain/catalogs/ExerciseCatalog.js',
@@ -63,6 +64,7 @@ const ARQUIVOS = [
   './src/infrastructure/device/WakeLockManager.js',
   './src/infrastructure/export/CsvExporterAdapter.js',
   './src/infrastructure/export/PdfExporterAdapter.js',
+  './src/infrastructure/platform/DevicePlatform.js',
   './src/infrastructure/security/BiometricsAdapter.js',
   './src/infrastructure/security/PinCryptoCore.js',
   './src/infrastructure/security/SecurityRecoveryService.js',
@@ -79,6 +81,8 @@ const ARQUIVOS = [
   './src/ui/assets/AppIcon.js',
   './src/ui/components/BodyMapRenderer.js',
   './src/ui/components/BottomSheet.js',
+  './src/ui/components/DesktopAuthForm.js',
+  './src/ui/components/DesktopSidebarController.js',
   './src/ui/components/ExerciseEditorSheet.js',
   './src/ui/components/ExercisePicker.js',
   './src/ui/components/FichaEditorSheet.js',
@@ -93,6 +97,7 @@ const ARQUIVOS = [
   './src/ui/components/WorkoutLogSheet.js',
   './src/ui/controllers/AppController.js',
   './src/ui/controllers/MusclesViewController.js',
+  './src/ui/controllers/ProManagementViewController.js',
   './src/ui/controllers/SettingsViewController.js',
   './src/ui/controllers/TodayViewController.js',
   './src/ui/controllers/TrainingViewController.js',
